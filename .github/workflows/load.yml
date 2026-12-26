@@ -45,6 +45,15 @@ jobs:
         run: bash scripts/migrate.sh
 
       - name: Boot stack
+        env:
+          # The k6 profile drives 50 VUs (~37 req/s at the API), but the API's
+          # default DRIVER throttle is 60 req/min -> every discover after the
+          # first ~60 gets 429 and http_req_failed reads 99.7% (observed in
+          # run 51921877002). The rate-limit suite names this contract itself:
+          # "RL-4: RATE_LIMIT_OFF bypasses the barrier (load tests rely on it)".
+          # compose already forwards this to the api service; the load job
+          # simply never set it. Production/default stays 0.
+          RATE_LIMIT_OFF: '1'
         run: docker compose -f infra/docker-compose.yml up -d --build
 
       - name: Wait for API
