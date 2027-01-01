@@ -120,6 +120,22 @@ async function main() {
     assert.ok(store.seq.inv >= oracleId, 'local invoice sequence must be clamped up');
   });
 
+  await t('AUD-22: erasure mirrors to Oracle (app_user anonymised + refresh tokens revoked)', async () => {
+    const { store } = base();
+    const driver = [...store.users.values()].find((u) => u.role === 'DRIVER');
+    const { pool, calls } = fakePool([() => ({ rowsAffected: 1 }), () => ({ rowsAffected: 0 })]);
+    const wrapped = wrapWithOracle(store, pool);
+    const out = await wrapped.deleteUser(driver.user_id);
+    assert.equal(out.deleted, true);
+    const upd = calls.find((c) => /UPDATE app_user SET email/.test(c.sql));
+    assert.ok(upd, 'app_user anonymisation UPDATE missing');
+    assert.ok(String(upd.binds.email).startsWith(`deleted+${driver.user_id}@`), 'email must be anonymised');
+    assert.equal(upd.binds.name, 'Deleted account');
+    const rev = calls.find((c) => /UPDATE refresh_token SET revoked_at/.test(c.sql));
+    assert.ok(rev, 'refresh-token revocation missing');
+    assert.equal(rev.binds.id, driver.user_id);
+  });
+
   console.log(`Oracle adapter tests: ${pass} passed`);
   process.exit(0);
 }

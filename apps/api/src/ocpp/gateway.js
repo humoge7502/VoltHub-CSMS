@@ -326,7 +326,15 @@ function mountOcpp(wss, store, log) {
 
   wss.on('connection', (ws, req) => {
     const m = String(req.url || '').match(/\/ocpp\/([^/?]+)/);
-    const identity = m ? decodeURIComponent(m[1]) : null;
+    // AUD-07: a malformed percent-escape (e.g. /ocpp/%E0%A4%A) used to throw URIError
+    // straight out of this connection handler and take the whole API process down.
+    // Bad input closes one socket; it never gets to close the server.
+    let identity = null;
+    try {
+      identity = m ? decodeURIComponent(m[1]) : null;
+    } catch {
+      identity = null;
+    }
     if (!identity || !store.cpsByOcpp.has(identity)) {
       ws.close(4404, 'unknown charge point identity');
       return;

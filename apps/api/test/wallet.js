@@ -61,6 +61,17 @@ async function main() {
     assert.equal(j.chain_id, 11155111);
   });
 
+  await t('W11 an off-allow-list Origin cannot choose the challenge URI (AUD-24)', async () => {
+    const { status, j } = await api('/me/wallet/challenge', {
+      method: 'POST',
+      headers: { ...H(), Origin: 'https://phish.example' },
+      body: JSON.stringify({ address: alice.address }),
+    });
+    assert.equal(status, 201);
+    assert.ok(!j.message.includes('phish.example'), 'challenge must not bind a caller-supplied off-list origin');
+    assert.ok(j.message.includes('http://localhost:3000'), 'challenge must bind the configured origin');
+  });
+
   await t('W3 a signature from another key cannot link the address', async () => {
     const forged = await mallory.signMessage(
       (

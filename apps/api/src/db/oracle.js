@@ -842,6 +842,42 @@ function wrapWithOracle(local, pool) {
     }
   };
 
+  // AUD-22: erasure must reach Oracle — otherwise the next boot rehydrates the account
+  // with its original email/full name. Anonymise in place (the app role has no DELETE
+  // grant) and revoke every refresh token in the same transaction. On mirror failure
+  // the local identifiers are restored so the caller sees a real error, not a fake erase.
+  const origDeleteUser = local.deleteUser.bind(local);
+  local.deleteUser = async (uid) => {
+    const u = local.users.get(Number(uid));
+    const snap = u
+      ? { email: u.email, full_name: u.full_name, phone: u.phone, password_hash: u.password_hash, status: u.status }
+      : null;
+    const links = [...local.walletLinks.entries()].filter(([, l]) => l.user_id === Number(uid));
+    const out = await origDeleteUser(uid);
+    try {
+      await withConnSync(async () => {
+        const r = await connExec(
+          `UPDATE app_user SET email = :email, full_name = :name, phone = NULL, status = 'SUSPENDED', password_hash = :ph
+            WHERE user_id = :id`,
+          { email: u.email, name: u.full_name, ph: u.password_hash, id: Number(uid) }
+        );
+        if (r.rowsAffected !== 1) throw new Error(`app_user ${uid} not found in Oracle`);
+        await connExec(
+          `UPDATE refresh_token SET revoked_at = SYSTIMESTAMP WHERE user_id = :id AND revoked_at IS NULL`,
+          {
+            id: Number(uid),
+          }
+        );
+        await mirrorConn.commit();
+      });
+      return out;
+    } catch (e) {
+      if (snap && u) Object.assign(u, snap);
+      for (const [k, l] of links) local.walletLinks.set(k, l);
+      throw fromMirrorInsertError(e);
+    }
+  };
+
   // Tariff versions are money-path definitions: the plan, the supersede edge and
   // every band must commit together with the local write. Bands accept 24:00 in the
   // app model; Oracle TIMESTAMP cannot, so bind it as the next midnight.

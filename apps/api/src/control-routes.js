@@ -35,7 +35,7 @@ module.exports = function controlRoutes(store, registry, log) {
   // remote-start, AI) already enforced the same contract; these routes now do too.
   // ADMIN bypasses (mirrors middleware/auth.js scopeCheck/requireOwned).
   const outOfScope = (req, stationId) =>
-    req.user.role === 'OPERATOR' && stationId != null && !(req.user.stationScope || []).includes(Number(stationId));
+    req.user.role === 'OPERATOR' && (stationId == null || !(req.user.stationScope || []).includes(Number(stationId)));
   const stationOfSession = (sess) =>
     sess ? (store.cps.get(Number(String(sess.connector_ref).split(':')[0]))?.station_id ?? null) : null;
   const stationOfCp = (cpId) => store.cps.get(Number(cpId))?.station_id ?? null;

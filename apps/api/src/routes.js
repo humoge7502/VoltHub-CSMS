@@ -33,6 +33,7 @@ const {
   REFRESH_COOKIE,
 } = require('./middleware/auth');
 const { checkLoginThrottle, makeLimiter, routerBarrier } = require('./middleware/security');
+const { verifyPasswordAsync } = require('./db/store');
 const { oraStatus } = require('./errors');
 // Telemetry reads: Timescale when wired, in-process rollup otherwise (ADR-0002).
 const ts = require('./db/timescale');
@@ -190,6 +191,36 @@ module.exports = function routes(store) {
       res.json({ user: pub(u), wallet: store.wallets.get(u.user_id) || null });
     })
   );
+  // AUD-22 — DPDP §12–13 / GDPR Art. 15 & 17: self-service data export and erasure.
+  r.get(
+    '/me/export',
+    authRequired,
+    safe(async (req, res) => {
+      // Machine-readable copy of the caller's own data (never anyone else's — the id
+      // comes from the verified token, not from the request).
+      res.setHeader('content-disposition', `attachment; filename="volthub-export-${req.user.id}.json"`);
+      res.json(store.exportUser(req.user.id));
+    })
+  );
+  r.delete(
+    '/me',
+    authRequired,
+    safe(async (req, res) => {
+      // Erasure requires re-authentication: a stolen short-lived token must not be
+      // enough to destroy someone's account. Same 401 shape as login (no enumeration).
+      const u = store.users.get(req.user.id);
+      if (!u) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'user' } });
+      const pw = req.body && req.body.password;
+      const ok = typeof pw === 'string' && (await verifyPasswordAsync(pw, u.password_hash));
+      if (!ok)
+        return res
+          .status(401)
+          .json({ error: { code: 'BAD_CREDENTIALS', message: 'password required to erase the account' } });
+      const out = await store.deleteUser(u.user_id);
+      clearRefreshCookie(res);
+      res.json(out);
+    })
+  );
   r.post(
     '/me/wallet/topup',
     authRequired,
@@ -314,16 +345,23 @@ module.exports = function routes(store) {
       if (!s) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'station' } });
       const cps = [...store.cps.values()]
         .filter((c) => c.station_id === s.station_id)
-        .map((c) => ({
-          ...c,
-          connectors: [...store.connectors.values()]
-            .filter((x) => x.cp_id === c.cp_id)
-            .map((x) => ({
-              ...x,
-              connector_ref: `${x.cp_id}:${x.connector_no}`,
-              standard_code: store.standards.find((t) => t.standard_id === x.standard_id)?.code,
-            })),
-        }));
+        .map((c) => {
+          // AUD-01: /stations is anonymous. A charge point's Basic-auth credential
+          // (auth_secret) is shown exactly once — in the ADMIN provisioning response —
+          // and must never ride a public payload. Spread-then-strip keeps the public
+          // shape intact while stopping the leak at the source.
+          const { auth_secret: _authSecret, ...pub } = c;
+          return {
+            ...pub,
+            connectors: [...store.connectors.values()]
+              .filter((x) => x.cp_id === c.cp_id)
+              .map((x) => ({
+                ...x,
+                connector_ref: `${x.cp_id}:${x.connector_no}`,
+                standard_code: store.standards.find((t) => t.standard_id === x.standard_id)?.code,
+              })),
+          };
+        });
       // per-station rating: reviews whose session ran on this station's connectors
       const stationCpIds = new Set(cps.map((c) => String(c.cp_id)));
       const stationRevs = [...store.reviews.values()].filter((r) => {
@@ -471,7 +509,9 @@ module.exports = function routes(store) {
           const resv = store.reservations.get(Number(req.params.id));
           if (!resv) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'reservation' } });
           const stationId = store.cps.get(Number(String(resv.connector_ref).split(':')[0]))?.station_id;
-          if (stationId && !(req.user.stationScope || []).includes(stationId))
+          // AUD-14: fail closed — an unresolvable station (orphaned connector) must
+          // deny the operator, never skip the scope check.
+          if (!stationId || !(req.user.stationScope || []).includes(stationId))
             return res.status(403).json({ error: { code: 'OUT_OF_SCOPE', message: 'station not assigned' } });
           scopeStations = req.user.stationScope;
         }
@@ -504,6 +544,19 @@ module.exports = function routes(store) {
             : Number(rawPlan);
         if (!store.plans.has(Number(planId)))
           return res.status(422).json({ error: { code: 'INVALID_PLAN', message: `plan ${planId} not found` } });
+        // AUD-09: a client-supplied planId is a *hint*, not an entitlement. Historical
+        // (superseded) or not-yet-effective versions must never be billable — otherwise
+        // enumerating old sequential ids locks in a cheaper legacy tariff forever.
+        const chosenPlan = store.plans.get(Number(planId));
+        const nowIso = new Date().toISOString();
+        if (chosenPlan.active_to && chosenPlan.active_to <= nowIso)
+          return res.status(422).json({
+            error: { code: 'INACTIVE_PLAN', message: `plan ${planId} is superseded; pick the active version` },
+          });
+        if (chosenPlan.active_from && chosenPlan.active_from > nowIso)
+          return res
+            .status(422)
+            .json({ error: { code: 'INACTIVE_PLAN', message: `plan ${planId} is not effective yet` } });
         const s = await store.startSession({
           uid: req.user.id,
           vehicleId: req.body.vehicleId,
@@ -737,7 +790,17 @@ module.exports = function routes(store) {
     requireOwned(store, 'invoice'),
     safe(async (req, res) => {
       try {
-        res.status(201).json({ payment: await store.payInvoice(req.params.id, req.user.id) });
+        // AUD-13: the wallet that gets debited must be the invoice OWNER's — and a
+        // staff account is not a payment rail. requireOwned lets ADMIN/operators read
+        // the invoice; paying it is the driver's act (previously an operator in scope
+        // could mark it PAID while their own wallet was debited).
+        const inv = store.invoices.get(Number(req.params.id));
+        const sess = inv ? store.sessions.get(inv.session_id) : null;
+        if (!sess || sess.user_id !== req.user.id)
+          return res
+            .status(403)
+            .json({ error: { code: 'PAYER_NOT_OWNER', message: 'only the invoice owner can pay it' } });
+        res.status(201).json({ payment: await store.payInvoice(req.params.id, sess.user_id) });
       } catch (e) {
         res.status(oraStatus(e)).json({ error: { code: e.code || 'PAY_FAILED', message: e.message } });
       }
@@ -1045,9 +1108,13 @@ module.exports = function routes(store) {
         return res.status(422).json({ error: { code: 'WEAK_PASSWORD', message: 'password >= 8 chars' } });
       if (typeof req.body.full_name !== 'string' || req.body.full_name.length < 2)
         return res.status(422).json({ error: { code: 'INVALID_NAME', message: 'full_name required' } });
+      // AUD-10: no shared default password. An omitted password now mints a unique
+      // one-time temporary secret (returned once to the ADMIN) instead of the old
+      // 'Temp@1234' that every provisioned account shared.
+      const generatedPassword = req.body.password == null ? crypto.randomBytes(12).toString('base64url') : null;
       const u = await store.createUser({
         email: req.body.email,
-        password: req.body.password || 'Temp@1234',
+        password: req.body.password || generatedPassword,
         full_name: req.body.full_name,
         role,
       });
@@ -1055,7 +1122,10 @@ module.exports = function routes(store) {
         const s = store.stations.get(Number(req.body.stationId));
         if (s) await store.updateStation(s.station_id, { operator_id: u.user_id });
       }
-      res.status(201).json({ user: pub(u) });
+      const body = { user: pub(u) };
+      // The generated secret is returned exactly once, to the admin who created it.
+      if (generatedPassword) body.temporary_password = generatedPassword;
+      res.status(201).json(body);
     })
   );
   r.patch(

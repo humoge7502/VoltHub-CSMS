@@ -55,6 +55,17 @@ if (process.env.ORACLE_HOST) {
     } catch (e) {
       store._mode = 'local-fallback';
       store._oracleError = e.message;
+      // AUD-05: in production, a configured-but-unreachable durable engine must fail
+      // the boot (the orchestrator restarts and retries) — not silently accept writes
+      // into a process-local store that vanishes on the next restart. The local
+      // fallback stays a development affordance only.
+      if (process.env.NODE_ENV === 'production') {
+        log.error(
+          { err: e.message },
+          'FATAL: Oracle is configured (ORACLE_HOST) but unreachable — refusing the local-store fallback in production'
+        );
+        process.exit(1);
+      }
       // Fallback keeps the local profile usable when Oracle is unreachable.
       if (!store.users.size && seedProfile !== 'empty') seedStore(store, seedProfile);
       log.warn({ err: e.message }, 'oracle unavailable — running on local store');
@@ -149,6 +160,9 @@ app.use('/api/v1', require('./control-routes')(store, __ocppRegistry, log));
 // ADR-0017 CarbonPilot: regional intensity, station carbon cards and receipts.
 // Read-only, so it mounts beside the control plane without any actuation path.
 app.use('/api/v1', require('./carbon-routes')(store));
+// Enterprise tenancy: organisations, RBAC, API keys, webhooks, billing, ROI,
+// product analytics, and Optimise what-if/override (mounted under /api/v1).
+app.use('/api/v1', require('./enterprise/routes')(store));
 
 const PORT = Number(process.env.PORT || process.env.API_PORT || 4000);
 // BUG-044 companion: bind only after the store upgrade settles. Listen arguments are

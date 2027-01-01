@@ -107,7 +107,7 @@ async function main() {
   });
   const opLogin = await api('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+    body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
   });
   const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
 

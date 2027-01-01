@@ -112,8 +112,12 @@ export default function Admin() {
     setConfirmUser(false);
     setMsg('');
     try {
-      await api('/admin/users', { method: 'POST', body: JSON.stringify(nu) });
-      setOk(`Operator ${nu.email} created.`);
+      const j = await api('/admin/users', { method: 'POST', body: JSON.stringify(nu) });
+      // AUD-10: a password-less create mints a unique one-time secret returned here only.
+      setOk(
+        `Operator ${nu.email} created.` +
+          (j.temporary_password ? ` Temporary password (shown once): ${j.temporary_password}` : '')
+      );
       setNu({ email: '', full_name: '', role: 'OPERATOR' });
     } catch (e) {
       setMsg(e.message);

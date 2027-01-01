@@ -440,6 +440,29 @@ async function main() {
     assert.match(badInternal.stderr, /FATAL: INTERNAL_TOKEN/);
   });
 
+  await t('AUD-05: production refuses the local-store fallback when Oracle is unreachable', async () => {
+    const { spawnSync } = require('child_process');
+    const path = require('path');
+    const cwd = path.join(__dirname, '..');
+    const r = spawnSync(process.execPath, ['-e', "require('./src/server')"], {
+      cwd,
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        JWT_SECRET: 'q'.repeat(40),
+        INTERNAL_TOKEN: 'w'.repeat(32),
+        ORACLE_HOST: '127.0.0.1',
+        ORACLE_PORT: '1', // nothing listens here: connect must fail fast
+        ADMIN_BOOTSTRAP_PASSWORD: 'x'.repeat(12),
+      },
+      encoding: 'utf8',
+      timeout: 20000,
+    });
+    assert.equal(r.status, 1, `prod boot must exit 1 without Oracle, got ${r.status}: ${r.stderr?.slice(0, 200)}`);
+    // pino writes the fatal line to stdout (JSON) — accept either stream.
+    assert.match(`${r.stdout}\n${r.stderr}`, /refusing the local-store fallback in production/);
+  });
+
   await t('SEC-069: production OCPP refuses dev-* secrets and ignores OCPP_AUTH=off', async () => {
     const { checkBasic } = require('../src/ocpp/gateway');
     const prevEnv = process.env.NODE_ENV;
@@ -464,6 +487,64 @@ async function main() {
       if (prevAuth === undefined) delete process.env.OCPP_AUTH;
       else process.env.OCPP_AUTH = prevAuth;
     }
+  });
+
+  await t('AUD-01: anonymous station detail never carries an OCPP credential', async () => {
+    const { status, j } = await api('/stations/1');
+    assert.equal(status, 200);
+    const blob = JSON.stringify(j);
+    assert.ok(!blob.includes('auth_secret'), 'station payload must not include auth_secret');
+    assert.ok(j.station.charge_points.length > 0, 'station detail must still list its charge points');
+    const anyCp = [...store.cps.values()][0];
+    assert.ok(anyCp.auth_secret, 'charge points must still hold their credential internally');
+  });
+
+  await t('AUD-22: export is self-scoped and erasure anonymises with re-auth', async () => {
+    const e2 = `erase${Date.now()}@example.in`;
+    const reg2 = await api('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email: e2, password: 'Erase@123', full_name: 'Erase Me' }),
+    });
+    assert.equal(reg2.status, 201);
+    const H2 = { Authorization: `Bearer ${reg2.j.accessToken}` };
+    const ex = await api('/me/export', { headers: H2 });
+    assert.equal(ex.status, 200);
+    assert.equal(ex.j.user.email, e2, 'export carries the caller only');
+    assert.ok(Array.isArray(ex.j.sessions) && Array.isArray(ex.j.ledger), 'export carries the caller ledger');
+    assert.ok(!JSON.stringify(ex.j).includes('password_hash'), 'export never includes the credential hash');
+    // refused without the password, and with the wrong one
+    const noPw = await api('/me', { method: 'DELETE', headers: H2, body: '{}' });
+    assert.equal(noPw.status, 401);
+    const badPw = await api('/me', { method: 'DELETE', headers: H2, body: JSON.stringify({ password: 'nope' }) });
+    assert.equal(badPw.status, 401);
+    const del = await api('/me', {
+      method: 'DELETE',
+      headers: H2,
+      body: JSON.stringify({ password: 'Erase@123' }),
+    });
+    assert.equal(del.status, 200, JSON.stringify(del.j));
+    assert.equal(del.j.deleted, true);
+    // identifiers destroyed, financial rows retained under the surrogate id
+    const row = [...store.users.values()].find((u) => u.email.startsWith(`deleted+${reg2.j.user.user_id}@`));
+    assert.ok(row, 'account row must be anonymised in place');
+    assert.equal(row.full_name, 'Deleted account');
+    assert.equal(row.phone, null);
+    assert.ok(!store.users.has(0) || ![...store.users.values()].some((u) => u.email === e2));
+    assert.ok(
+      store.ledgers.some((l) => l.user_id === reg2.j.user.user_id),
+      'ledger retained'
+    );
+    // old credentials and the refresh token are dead
+    const login2 = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: e2, password: 'Erase@123' }),
+    });
+    assert.equal(login2.status, 401, 'erased account cannot log in');
+    const ref2 = await api('/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken: reg2.j.refreshToken }),
+    });
+    assert.equal(ref2.status, 401, 'erased account refresh is revoked');
   });
 
   console.log(`\nSecurity tests: ${pass} passed`);
