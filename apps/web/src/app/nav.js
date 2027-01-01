@@ -17,9 +17,18 @@ const DRIVER = [
 ];
 const OPERATOR = [
   ['/dashboard', 'Dashboard'],
+  ['/orgs', 'Orgs'],
+  ['/fleet', 'Fleet'],
+  ['/optimise', 'Optimise'],
+  ['/ai-insights', 'AI'],
   ['/telemetry', 'Telemetry'],
   ['/analytics', 'Analytics'],
   ['/carbon', 'Carbon'],
+  ['/reports', 'Reports'],
+  ['/billing', 'Billing'],
+  ['/integrations', 'Integrations'],
+  ['/security-admin', 'Security'],
+  ['/enterprise-settings', 'Settings'],
   ['/faults', 'Faults'],
   ['/admin', 'Admin'],
 ];

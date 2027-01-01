@@ -12,6 +12,7 @@ const { seedStore } = require('./db/seed');
 const routes = require('./routes');
 const extended = require('./extended');
 const { mountOcpp } = require('./ocpp/gateway');
+const { mountOcppV201 } = require('./ocpp/v201');
 const { securityHeaders, throttle } = require('./middleware/security');
 const { assertBootSecrets } = require('./middleware/auth');
 
@@ -138,6 +139,7 @@ const server = http.createServer(app);
 // 10 msg/s rate limit that is ~1 GB/s of parse load per malicious connection. OCPP 1.6
 // CALL payloads are far below this; legitimate chargers never hit the cap.
 const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
+const wss2 = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
 server.on('upgrade', (req, socket, head) => {
   let path = '';
   try {
@@ -146,13 +148,16 @@ server.on('upgrade', (req, socket, head) => {
     /* keep */
   }
   if (/^\/ocpp\/.+/.test(path)) wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  else if (/^\/ocpp2\/.+/.test(path)) wss2.handleUpgrade(req, socket, head, (ws) => wss2.emit('connection', ws, req));
   else {
     socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
     socket.destroy();
   }
 });
 const __ocppRegistry = mountOcpp(wss, store, log);
+const __ocppV201Registry = mountOcppV201(wss2, store, log);
 global.__ocppRegistry = __ocppRegistry;
+global.__ocppV201Registry = __ocppV201Registry;
 // ADR-0010: control-plane surface (grid assets, FC-HCC plan cycles, dead letters).
 // Mounted after mountOcpp so ENFORCED-mode plan cycles can actuate through the live
 // registry (the mount needs the populated Map reference — TDZ-safe ordering).
