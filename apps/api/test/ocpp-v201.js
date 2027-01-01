@@ -14,6 +14,24 @@ async function main() {
   const secret = cp.auth_secret || `dev-${identity}`;
   cp.auth_secret = secret;
 
+  // STORE=oracle hydrates connector state left behind by earlier suites in the same
+  // database (run.js books a reservation on a connector), so connector 1 may be
+  // RESERVED here and TransactionEvent Started would fail RESERVATION_MISMATCH.
+  // Prefer an AVAILABLE connector; if none is free, release the BOOKED window on
+  // connector 1 so the test starts from the AVAILABLE state the local profile seeds.
+  let connNo = [...store.connectors.values()]
+    .filter((c) => Number(c.cp_id) === Number(cpId) && c.status === 'AVAILABLE')
+    .map((c) => c.connector_no)
+    .sort((a, b) => a - b)[0];
+  if (!connNo) {
+    for (const r of [...store.reservations.values()]) {
+      if (String(r.connector_ref) === `${cpId}:1` && r.status === 'BOOKED') {
+        await store.cancelReservation(r.reservation_id, null, 'ADMIN', null);
+      }
+    }
+    connNo = 1;
+  }
+
   const ts = new Date().toISOString();
   const base = 'ws://localhost:4123/ocpp2/' + encodeURIComponent(identity);
   const authHeader = 'Basic ' + Buffer.from(`${identity}:${secret}`).toString('base64');
@@ -89,7 +107,7 @@ async function main() {
         seqNo: 1,
         chargingState: 'Charging',
         idToken: { id: 'TAG-201', type: 'Central' },
-        evse: { id: 1, connectorId: 1 },
+        evse: { id: connNo, connectorId: connNo },
       },
     ])
   );
@@ -114,7 +132,7 @@ async function main() {
         seqNo: 1,
         chargingState: 'Charging',
         idToken: { id: 'TAG-201', type: 'Central' },
-        evse: { id: 1, connectorId: 1 },
+        evse: { id: connNo, connectorId: connNo },
       },
     ])
   );
@@ -135,7 +153,7 @@ async function main() {
         transactionId: 'tx-201-1',
         seqNo: 2,
         idToken: { id: 'TAG-201', type: 'Central' },
-        evse: { id: 1, connectorId: 1 },
+        evse: { id: connNo, connectorId: connNo },
         meterValue: [
           {
             timestamp: ts,
@@ -166,7 +184,7 @@ async function main() {
         seqNo: 3,
         stopReason: 'Local',
         idToken: { id: 'TAG-201', type: 'Central' },
-        evse: { id: 1, connectorId: 1 },
+        evse: { id: connNo, connectorId: connNo },
         meterValue: [
           {
             timestamp: ts,
@@ -184,7 +202,7 @@ async function main() {
 
   // 7. CSMS -> CP SetChargingProfile correlation
   const sendPromise = global.__ocppV201Registry.sendCommand(cpId, 'SetChargingProfile', {
-    evseId: 1,
+    evseId: connNo,
     chargingProfile: {
       id: '1',
       stackLevel: 1,
