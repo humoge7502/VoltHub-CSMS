@@ -34,3 +34,6 @@ VoltHub-CSMS_Master_Transformation_Blueprint.docx
 video/out/
 # local screenshot/verification scratch frames (not project source)
 .tmp-frames/
+
+# kanban agent worktrees (team-agent-orchestration; one per card)
+.worktrees/
