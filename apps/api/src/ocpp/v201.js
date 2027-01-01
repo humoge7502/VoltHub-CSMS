@@ -5,6 +5,7 @@
 // correlated via CALLRESULT; certificate/PKI operations return NotImplemented
 // until a PKI rail is wired (honest non-conformance, never fake success).
 'use strict';
+const crypto = require('crypto');
 const { parse, result, call, callError, v201 } = require('@volthub/ocpp-messages');
 const { checkBasic } = require('./gateway');
 
@@ -235,7 +236,7 @@ function mountOcppV201(wss, store, log) {
                 if (!user) {
                   user = await store.createUser({
                     email: 'ocpp201@volthub.in',
-                    password: 'Ocpp201Session!' + Math.random().toString(36).slice(2, 10),
+                    password: 'Ocpp201Session!' + crypto.randomBytes(12).toString('hex'),
                     full_name: 'OCPP 2.x Session Driver',
                     role: 'DRIVER',
                   });
@@ -302,14 +303,26 @@ function mountOcppV201(wss, store, log) {
           }
           case 'SecurityEventNotification': {
             try {
-              store.audit?.({
-                actor_id: null,
-                actor_role: 'SYSTEM',
-                action: 'OCPP201_SECURITY_EVENT',
-                entity_type: 'charge_point',
-                entity_id: cpId,
-                after_json: { type: payload.type, timestamp: payload.timestamp, techInfo: payload.techInfo || null },
-              });
+              const detail = {
+                type: payload.type,
+                timestamp: payload.timestamp,
+                techInfo: payload.techInfo || null,
+              };
+              if (typeof store.auditLog === 'function') {
+                store.auditLog(null, 'CHARGE_POINT', cpId, 'OCPP201_SECURITY_EVENT', null, detail);
+              } else if (Array.isArray(store.audit)) {
+                const auditId = store.seq ? ++store.seq.audit : store.audit.length + 1;
+                store.audit.push({
+                  audit_id: auditId,
+                  actor_user_id: null,
+                  entity_name: 'CHARGE_POINT',
+                  entity_id: String(cpId),
+                  action: 'OCPP201_SECURITY_EVENT',
+                  old_value: null,
+                  new_value: detail,
+                  created_at: new Date().toISOString(),
+                });
+              }
             } catch {}
             log.info({ cpId, type: payload.type }, 'ocpp 2.x security event recorded');
             ws.send(result(msg.uid, {}));

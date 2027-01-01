@@ -31,7 +31,7 @@ function collect(lockPath, scope) {
       license: v.license || 'UNKNOWN',
       dev: !!v.dev,
       scope,
-      purl: `pkg:npm/${name.replace('@', '%40').replace('/', '%2F')}@${v.version}`,
+      purl: `pkg:npm/${name.replace(/@/g, '%40').replace(/\//g, '%2F')}@${v.version}`,
     });
   }
   return rows;
