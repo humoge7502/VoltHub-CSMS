@@ -185,6 +185,30 @@
             "description": "client error"
           }
         }
+      },
+      "delete": {
+        "summary": "Erase (anonymise) the caller account — requires body.password (DPDP/GDPR erasure)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/me/export": {
+      "get": {
+        "summary": "Machine-readable export of the caller data (DPDP/GDPR portability)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
       }
     },
     "/me/wallet/topup": {
@@ -1184,6 +1208,400 @@
     "/carbon/summary": {
       "get": {
         "summary": "Site/portfolio carbon summary over a window (?siteId=&from=&to=, operator+)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/organisations": {
+      "get": {
+        "summary": "Current organisation, caller role and effective permissions (X-API-Key or bearer)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create organisation (admin); owner becomes OWNER member",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/organisations/{id}": {
+      "get": {
+        "summary": "Organisation detail; cross-organisation access returns 404",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/sites": {
+      "get": {
+        "summary": "List sites for the caller organisation",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create site with hard site power cap (kW)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/sites/{id}": {
+      "get": {
+        "summary": "Site detail; cross-organisation access returns 404",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/invitations": {
+      "get": {
+        "summary": "List organisation invitations",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create invitation (hashed token, role)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/rbac/matrix": {
+      "get": {
+        "summary": "Permission matrix: permissions × roles",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/rbac/me": {
+      "get": {
+        "summary": "Caller effective enterprise role and permissions",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/api-keys": {
+      "get": {
+        "summary": "List API keys (hash never returned, prefix shown)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create API key (sha256 hash at rest, prefix shown, raw key returned once)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/api-keys/{id}": {
+      "delete": {
+        "summary": "Revoke an API key",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/service-accounts": {
+      "get": {
+        "summary": "List service accounts (secret hash never returned)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create service account credential",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/subscriptions": {
+      "get": {
+        "summary": "Organisation subscription plan and limits",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Update subscription plan/status",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "summary": "Usage metering events for the organisation",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Record usage metric event",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/billing/invoices": {
+      "get": {
+        "summary": "Organisation billing invoices",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create billing invoice record",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "summary": "List webhooks and recent signed event log",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Register webhook (HMAC-SHA256 signing secret)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/webhooks/{id}/test": {
+      "post": {
+        "summary": "Emit signed test event to a webhook (HMAC-SHA256)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/integrations": {
+      "get": {
+        "summary": "List integration registry entries for the organisation",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Register integration (tariff/utility/meter/BMS/FMS)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/exports": {
+      "get": {
+        "summary": "List data export jobs",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create export job (audit:export permission)",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/roi": {
+      "post": {
+        "summary": "ROI calculation with transparent assumptions and no double-counting",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/analytics/product": {
+      "get": {
+        "summary": "Product analytics with explicit demo/test/production separation",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/optimise/what-if": {
+      "post": {
+        "summary": "Optimise what-if simulation clamped to site power cap",
+        "responses": {
+          "200": {
+            "description": "ok"
+          },
+          "4xx": {
+            "description": "client error"
+          }
+        }
+      }
+    },
+    "/optimise/override": {
+      "post": {
+        "summary": "Manual optimise override, validated against site power cap with deterministic explanation",
         "responses": {
           "200": {
             "description": "ok"

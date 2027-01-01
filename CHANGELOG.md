@@ -4,6 +4,79 @@ All notable changes. Format: Keep a Changelog, Semantic Versioning.
 
 ## [Unreleased]
 
+### 2027-01-01 — security audit remediation, enterprise layer, commercial/legal/investor packages
+
+Working-tree changes on top of `5f83d0c` (not yet released; blueprint: `docs/EXECUTION_REGISTER.md`).
+
+**Security (audit-2026-10-25 findings closed with regression tests)**
+
+- **AUD-01 (Critical):** anonymous `GET /stations/:id` no longer returns `auth_secret`
+  (the OCPP Basic-auth password) — the CP object is stripped before serialisation;
+  `security.js` #21.
+- **AUD-05 (High):** production boot fails (`exit 1`) when `ORACLE_HOST` is configured
+  but unreachable instead of silently serving writes from the in-memory store;
+  `security.js` #19.
+- **AUD-07 (High):** a malformed percent-escape in the OCPP upgrade URI is contained —
+  that socket closes (4404) instead of crashing the API (`gateway.js`; raw-socket test
+  `gateway-close.js` #13).
+- **AUD-09 (High):** `/sessions/start` rejects superseded / not-yet-effective tariff
+  plans (`422 INACTIVE_PLAN`); `run.js` AUD-09 test.
+- **AUD-10 (High):** no shared `Temp@1234` default — an omitted password mints a unique
+  one-time temporary secret returned once to the creating admin; admin console shows it;
+  `run.js` + updated operator logins.
+- **AUD-13 (Medium):** invoice payment debits only the invoice owner; staff wallets can
+  no longer settle a driver invoice (`403 PAYER_NOT_OWNER`); `run.js` AUD-13 test.
+- **AUD-14 (Medium):** station scope fails closed when the station cannot be resolved
+  (orphaned connector) across reservations, session state and the control plane;
+  `run.js` AUD-14 test.
+- **AUD-16 (Medium):** effective stop register = `max(meterStop, peak reading)` on both
+  engines (local store + `V011`); `run.js` AUD-16 test.
+- **AUD-22 (Low):** `GET /me/export` (data portability) and `DELETE /me` (erasure with
+  password re-auth, anonymise in place, revoke refresh tokens + wallet links, retain
+  financial rows under the surrogate id) + Oracle mirror; `security.js` #22,
+  `oracle-adapter.js` #5.
+- **AUD-24 (Low):** wallet challenge EIP-4361 origin is allow-listed (`WEB_ORIGIN`); an
+  arbitrary `Origin` header can no longer choose the URI; `wallet.js` W11.
+- **AUD-02 (Critical, mitigated):** DB ports are published to loopback only; Grafana
+  admin password is env-driven and required by the prod overlay.
+- **Dependency advisory:** `ws` 8.23.1 (via ethers) flagged by `npm audit`; override
+  `ws ^8.23.4` in root + `apps/web` — both lockfiles audit clean again.
+
+**Enterprise layer (`apps/api/src/enterprise/*`)**
+
+- Organisations, sites, invitations, member roles and a 21-permission × 5-role RBAC
+  matrix; tenant context from membership, cross-org reads return 404; API keys
+  (sha256 at rest, prefix display, revocable, `X-API-Key` auth), service accounts,
+  subscriptions, usage events, billing invoice records, webhooks (HMAC-SHA256 test +
+  event log), integration registry, exports, ROI engine (single benefit stream, no
+  double counting), product analytics (demo/test/production separated), Optimise
+  what-if and manual override bounded by the site power cap — 7-check `enterprise.js`
+  suite wired into `npm test`; Oracle `V013` + Timescale `T005` schemas added.
+- New OpenAPI paths (104 total): organisations, sites, invitations, rbac, api-keys,
+  service-accounts, subscriptions, usage, billing, webhooks, integrations, exports,
+  roi, analytics/product, optimise/what-if|override, plus `/me` DELETE + `/me/export`.
+
+**Documentation & commercial readiness**
+
+- `docs/compliance/THREAT-MODEL.md` (controls + AUD remediation ledger + residual risk),
+  `ASVS-API-SECURITY-MAPPING.md`, `REGULATORY-APPLICABILITY.md` (DPDP/CERT-In/GDPR/
+  payments/OCPP — with "what we do not claim").
+- `docs/legal/` — 8 counsel-review templates (founder/contractor IP assignment, NDA,
+  contributor agreement, DPA, privacy policy, ToS, customer contract checklist).
+- `docs/ip/` — IP register, generated SBOM (`scripts/sbom.js`, 356 components) and
+  third-party licence inventory.
+- `docs/company/` — `VoltHub-Financial-Model.xlsx` (editable, formula-driven, generated
+  by `scripts/finance/build_model.py`), `FINANCIAL-MODEL.md`, `CAP-TABLE-AND-EXIT.md`,
+  `INVESTOR-PACKAGE.md`, `ACQUISITION-READINESS.md`.
+- `docs/commercial/` — customer validation package, ROI methodology, onboarding &
+  support/SLA framework.
+- `docs/EXECUTION_REGISTER.md` — 30-section directive coverage + engineering register.
+- `docs/FINAL-REPORT-2027-01-01.md` — session report.
+
+**Verification:** `npm test` exit 0 (all suites incl. enterprise, 104 OpenAPI paths);
+security 22, wallet 15, gateway-close 13, run 47, oracle-adapter 5, enterprise 7;
+`npm audit` 0 (root + web); compose config OK for base and prod overlay.
+
 ### Console audit 2026-10-27 — stale data, token races, interval honesty
 
 Seven defects found by walking the shipped console with a browser and a stopwatch

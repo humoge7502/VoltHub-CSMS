@@ -4,6 +4,41 @@ Evidence discipline: **EXECUTED** (ran in this repo's environment) vs
 **STRONGLY INFERRED** (CI config verified line-by-line; execution on runners)
 vs **PENDING** (blocked here; exact command given). No claim without a receipt.
 
+## 2027-01-01 — security remediation, enterprise layer, company packages (EXECUTED, local profile)
+
+| Gate             | Command                                                | Result                                                                                                 |
+| ---------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Full JS chain    | `npm test`                                             | **exit 0** — all suites incl. enterprise; 104 OpenAPI paths, no drift, snapshot in sync; invariants OK |
+| Security         | `node apps/api/test/security.js`                       | **22 passed** (adds AUD-01 #21, AUD-05 #19, AUD-22 #22)                                                |
+| API              | `node apps/api/test/run.js`                            | **47 passed** (adds AUD-09, AUD-10, AUD-13, AUD-14, AUD-16)                                            |
+| Wallet           | `node apps/api/test/wallet.js`                         | **15 passed** (adds W11 AUD-24)                                                                        |
+| Gateway          | `node apps/api/test/gateway-close.js`                  | **13 passed** (adds raw-socket AUD-07)                                                                 |
+| Oracle adapter   | `node apps/api/test/oracle-adapter.js`                 | **5 passed** (adds AUD-22 mirror)                                                                      |
+| Enterprise       | `node apps/api/test/enterprise.js`                     | **7 passed**                                                                                           |
+| Dependency audit | `npm audit` (root + apps/web)                          | **0 / 0** after `ws` 8.23.4 override                                                                   |
+| Compose config   | `docker compose config -q` (base; prod overlay w/ env) | OK / OK                                                                                                |
+| SBOM             | `node scripts/sbom.js`                                 | 356 components → `docs/ip/SBOM.json`                                                                   |
+| Financial model  | `python scripts/finance/build_model.py`                | xlsx written; planning numbers printed                                                                 |
+
+What this does **not** prove: the Oracle/Timescale durable suites (`db-tests`, `e2e`),
+the AI pytest suite, the k6 load profile and the Playwright UI suites were not re-run
+locally in this session (they run in CI). No hardware interop, no certification, no
+customer validation.
+
+### What changed and why (summary)
+
+Security: AUD-01 (charger credential leak), AUD-05 (prod local fallback), AUD-07
+(malformed upgrade URI crash), AUD-09 (historical tariff selection), AUD-10 (shared
+default password), AUD-13 (payer ≠ owner), AUD-14 (scope fail-open), AUD-16 (meterStop
+below peak), AUD-22 (export/erasure), AUD-24 (Origin trust) fixed with tests; AUD-02
+mitigated (DB ports loopback, Grafana password in prod overlay). Product: enterprise
+layer (orgs/RBAC/API keys/service accounts/subscriptions/usage/billing records/webhooks/
+ROI/analytics/what-if/override) with 7-check suite. Documentation: threat model, ASVS/API
+mapping, regulatory matrix, counsel-review legal templates, IP register + SBOM, investor
+package + editable financial model, cap-table/exit model, acquisition package, commercial
+validation package, execution register. Residual open audit items: AUD-04, 11, 15, 17,
+18, 19, 20, 21, 23 (see `docs/compliance/THREAT-MODEL.md` §4–5).
+
 ## 2026-10-27 — browser-verified console, mutation-checked gates, AI proxy fail-closed (EXECUTED)
 
 The previous section's receipts were all local-store/API-side. This one is the console under a
