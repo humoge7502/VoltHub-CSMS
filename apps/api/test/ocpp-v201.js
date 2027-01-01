@@ -221,6 +221,7 @@ async function main() {
   console.log('  ok 9 - unknown action returns NotImplemented');
 
   // 10. SecurityEventNotification persisted to audit log
+  const auditBefore = store.audit.length;
   ws.send(
     JSON.stringify([
       2,
@@ -235,7 +236,18 @@ async function main() {
   );
   const secRes = await nextMsg((m) => m[1] === 'sec1');
   assert.equal(secRes[0], 3);
-  console.log('  ok 10 - SecurityEventNotification acknowledged');
+  const secRows = store.audit.slice(auditBefore);
+  assert.ok(
+    secRows.some(
+      (r) =>
+        r.entity_name === 'CHARGE_POINT' &&
+        r.action === 'OCPP201_SECURITY_EVENT' &&
+        r.entity_id === String(cpId) &&
+        r.new_value?.type === 'SettingSystemTime'
+    ),
+    'SecurityEventNotification must persist an OCPP201_SECURITY_EVENT audit row'
+  );
+  console.log('  ok 10 - SecurityEventNotification acknowledged and audit row recorded');
 
   ws.close();
   await new Promise((r) => setTimeout(r, 50));

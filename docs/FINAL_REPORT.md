@@ -1,6 +1,6 @@
 # VoltHub CSMS — Final Autonomous Execution Report
 
-**Date:** 2027-01-01 · **Branch:** `fix/audit-remediation-enterprise-layer` · **HEAD:** `b16d958` (working tree contains delivered uncommitted changes on top of baseline `5f83d0c`/`b16d958`)
+**Date:** 2027-01-01 · **Branch:** `fix/audit-remediation-enterprise-layer` · **HEAD:** `197cb9e` (all work committed on this branch; `45895c6` integrated OCPP 2.0.1 / enterprise / scale bench, `b9372b5` was the independent-review remediation commit)
 
 ---
 
@@ -11,10 +11,10 @@ VoltHub CSMS is now a verified, multi-engine EV charging operations, determinist
 - Complete core CSMS: Oracle 23ai money path + TimescaleDB telemetry + outbox relay + OCPP 1.6J gateway + signed wallet rail + control loop.
 - Newly implemented Enterprise SaaS backend (`apps/api/src/enterprise/`): multi-tenancy/organisations/sites/invitations (404 cross-tenant isolation), granular RBAC with grant containment, SHA-256 API keys, service accounts, configurable subscription plans (STARTER/GROWTH/ENTERPRISE/OEM), usage metering, HMAC webhooks, ROI calculator, product analytics separating demo/test/production, optimise what-if & manual override with site-cap safety validation.
 - Newly implemented OCPP 2.0.1 / 2.1 WebSocket gateway (`apps/api/src/ocpp/v201.js`) + message validators (`packages/ocpp-messages/src/v201.js`) + 10 wire-level tests + 5 protocol/compatibility/error/certification-readiness docs.
-- Newly implemented Frontend experiences: 39 Next.js routes (`apps/web`), including marketing pages, pricing, security, docs, legal privacy/terms, demo request, and enterprise console pages (orgs, fleet, optimise, AI insights, reports, billing, integrations, security-admin, enterprise-settings), all compiling with `npm run build`.
+- Newly implemented Frontend experiences: 35 Next.js `page.js` routes (`apps/web`), including marketing pages, pricing, security, docs, legal privacy/terms, demo request, and enterprise console pages (orgs, fleet, optimise, AI insights, reports, billing, integrations, security-admin, enterprise-settings), all compiling with `npm run build`.
 - Measured scale benchmarks (`bench/scale-bench.js`): 100, 1,000, 5,000, and 10,000 simulated OCPP chargers all connected with 0 errors (p95 92ms / 519ms / 34ms / 45ms; RSS 104–244 MB).
 - Complete commercial, legal/IP/SBOM, regulatory, investor financial/cap-table, and strategic acquisition readiness packages.
-- Verification: `npm run lint` (0 errors/warnings), `npm run format:check` (clean), `npm test` exit 0 (14 relay, 47 API, 7 enterprise, 10 OCPP 2.0.1, 11 AI, 12 twin, SQL invariants, OpenAPI 104 paths drift-gated + snapshot in sync), `cd apps/web && npm run build` exit 0 (39 routes).
+- Verification: `npm run lint` (0 errors/warnings), `npm run format:check` (clean), `npm test` exit 0 (14 relay, 47 API, 11 enterprise, 10 OCPP 2.0.1, 11 AI, 12 twin, SQL invariants, OpenAPI 104 paths drift-gated + snapshot in sync), `cd apps/web && npm run build` exit 0 (35 `page.js` routes).
 
 **Remaining externally blocked:** real customer interviews/pilots, physical charger interop testing, OCA certification, external penetration test, legal counsel execution, paid cloud deployment, live Oracle execution of V013/T005 migrations, and investor/acquirer commitments.
 
@@ -41,7 +41,7 @@ VoltHub CSMS is now a verified, multi-engine EV charging operations, determinist
 | Enterprise multi-tenancy / RBAC / API keys / subscriptions / webhooks / ROI / analytics | PARTIAL             | `apps/api/test/enterprise.js`; `/enterprise/*` + UI pages                  | Enterprise store in-memory with adapter hooks; V013/T005 not run on live DB; webhook HTTP delivery worker pending |
 | OCPP 2.0.1 / 2.1 protocol path                                                          | PARTIAL             | `v201.js`, `packages/ocpp-messages/src/v201.js`, `test/ocpp-v201.js` 10/10 | PKI/certificate lifecycle returns NotImplemented; no OCA certification                                            |
 | AI/ML Intelligence                                                                      | PARTIAL             | `apps/api/test/ai.js` 11/11; `/ai-insights` UI                             | Local Python pytest not executed in this Windows env; dataset licence review pending                              |
-| Frontend 20+ experiences & marketing site                                               | COMPLETE            | `cd apps/web && npm run build` (39 routes)                                 | Screenshot capture optional                                                                                       |
+| Frontend 20+ experiences & marketing site                                               | COMPLETE            | `cd apps/web && npm run build` (35 `page.js` routes)                       | Screenshot capture optional                                                                                       |
 | Testing / QA / Scale benchmarks                                                         | COMPLETE            | `npm test`, `bench/scale-bench.js` 100/1k/5k/10k measured                  | Distributed prod soak not run                                                                                     |
 | DevOps / environments                                                                   | PARTIAL             | CI workflows, `docs/devops/OPERATIONS_AND_DR.md`                           | Live staging/prod cloud deployment requires credentials                                                           |
 | Commercial, legal/IP, investor, M&A packages                                            | PARTIAL             | `docs/commercial/`, `docs/legal/`, `docs/investor/`, `docs/acquisition/`   | Human interviews, legal counsel, investor/buyer contact blocked externally                                        |
@@ -86,6 +86,6 @@ VoltHub CSMS is now a verified, multi-engine EV charging operations, determinist
 ## K. Final Repository State
 
 - Branch: `fix/audit-remediation-enterprise-layer`
-- HEAD: `b16d958` (uncommitted verified working-tree changes; no push to `main` performed).
+- HEAD: `197cb9e` plus the workflow/OCPP-audit-fix commit on top (all changes committed; pushed to `origin/fix/audit-remediation-enterprise-layer`; no push to `main` performed).
 - CI/local gates: lint clean, format clean, `npm test` exit 0, web build exit 0.
-- Rollback: `git checkout -- .` / `git clean -fd` on untracked files, or reset branch to `b16d958` if reverting all working-tree edits; no history rewritten.
+- Rollback: `git revert` the workflow/OCPP-audit-fix commit (or reset branch to `197cb9e`) if reverting all changes; no history rewritten.

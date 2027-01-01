@@ -44,31 +44,16 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm install --no-audit --no-fund
-      - run: node --check apps/api/src/server.js && node --check apps/api/src/routes.js && node --check apps/api/src/extended.js && node --check apps/api/src/errors.js && node --check apps/api/src/db/oracle.js && node --check apps/api/src/db/index.js && node --check apps/api/src/observability.js && node --check apps/worker/src/index.js && node --check apps/worker/src/relay-timescale.js && node --check apps/api/src/ocpp/gateway.js
-      - run: npm run test -w apps/api
-      - run: npm run test:race -w apps/api
-      - run: node apps/worker/test/relay.test.js
-      - run: node apps/api/test/security.js
-      # The throttles/barriers cannot be exercised by the suites above (they all set
-      # RATE_LIMIT_OFF=1), so this suite is the executable evidence for the whole
-      # rate-limit tier — run with limiting ON, per-user keying pinned.
-      - run: node apps/api/test/ratelimit.js
-      - run: node apps/api/test/xlayer.js
-      - run: node apps/api/test/ocpp-remote.js
-      - run: node apps/api/test/gateway-close.js
-      # ADR-0010/0013 receipts: the control-loop properties (envelope, certificates,
-      # rate governance, dead letters) and the AI advisory contract are claims the
-      # README/ADRs make — so they are gated on every push like every other claim.
-      - run: node apps/api/test/control.js
-      - run: node apps/api/test/ai.js
-      - run: node test/sql/run-invariants.js
-      - run: node scripts/check-openapi.js
-      # The committed snapshot must equal the live spec (scripts/gen-openapi.js).
-      - run: node scripts/gen-openapi.js --check
-      - run: npm run test -w apps/simulator
-      # Twin properties (determinism, windows, taper, calibration tolerance) — the
-      # experiments' legitimacy rests on these, so they gate like any other invariant.
-      - run: node apps/simulator/test/twin.test.js
+      - run: node --check apps/api/src/server.js && node --check apps/api/src/routes.js && node --check apps/api/src/extended.js && node --check apps/api/src/errors.js && node --check apps/api/src/db/oracle.js && node --check apps/api/src/db/index.js && node --check apps/api/src/observability.js && node --check apps/worker/src/index.js && node --check apps/worker/src/relay-timescale.js && node --check apps/api/src/ocpp/gateway.js && node --check apps/api/src/ocpp/v201.js && node --check apps/api/src/enterprise/engines.js && node --check apps/api/src/enterprise/permissions.js && node --check apps/api/src/enterprise/routes.js && node --check apps/api/src/enterprise/store.js && node --check apps/api/src/carbon-routes.js && node --check apps/api/src/control-routes.js && node --check packages/ocpp-messages/src/v201.js && node --check bench/scale-bench.js
+      # Full root suite chain: relay, API contract (incl. enterprise + ocpp-v201), simulator,
+      # security, ratelimit, xlayer, ocpp-remote, gateway-close, control, control-aes,
+      # ocpp-commands, carbon, wallet, oracle-adapter, AI contract, twin, SQL invariants,
+      # OpenAPI drift + snapshot freshness.
+      - run: npm test
+      - run: npm run test:race
+      - name: Scale bench (100 chargers, concurrency 50)
+        env: { BENCH_CONCURRENCY: '50' }
+        run: node bench/scale-bench.js 100
       - run: npm run test:e2e
       - run: npm install --no-audit --no-fund
         working-directory: apps/web
