@@ -82,7 +82,7 @@ error text on `POST /sites` (station ids are already public via `GET /stations`)
 | `node test/sql/run-invariants.js` | 12 checks OK (now includes `GUARD-META-5`) |
 | `node scripts/sbom.js` | 356 components regenerated, 5 `expression` licences |
 | `docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml config -q` | exit 0 **without** `GRAFANA_ADMIN_PASSWORD` |
-| `npm test` | see the run receipt below |
+| `npm test` | **full chain completed** — apps/api `run.js` + `enterprise.js` (11) + `ocpp-v201`; security 22; wallet 15; oracle-adapter 6; carbon 8; ai 11; twin 12; invariants 12 checks OK; openapi snapshot 104 paths in sync; ended at `openapi snapshot … OK` (the last `&&` step) |
 
 ## 6. Next in the lifecycle
 
