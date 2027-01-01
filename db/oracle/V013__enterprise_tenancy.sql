@@ -42,6 +42,7 @@ BEGIN
       created_at      TIMESTAMP DEFAULT SYSTIMESTAMP NOT NULL,
       CONSTRAINT fk_site_org FOREIGN KEY (org_id) REFERENCES organisation(org_id),
       CONSTRAINT fk_site_station FOREIGN KEY (station_id) REFERENCES station(station_id),
+      CONSTRAINT uq_org_site_station UNIQUE (station_id),
       CONSTRAINT ck_site_cap CHECK (power_cap_kw > 0)
     )';
 
@@ -202,5 +203,20 @@ BEGIN
   EXECUTE IMMEDIATE 'CREATE INDEX ix_usage_org_ts ON org_usage_event(org_id, ts)';
   EXECUTE IMMEDIATE 'CREATE INDEX ix_whe_org_ts ON org_webhook_event(org_id, created_at)';
   EXECUTE IMMEDIATE 'CREATE INDEX ix_ovr_org_site ON optimise_override(org_id, site_id)';
+
+  -- A mid-block failure commits the earlier DDL and leaves a half schema that no re-run
+  -- can complete (ORA-00955 on the first CREATE). Verify all 14 tables landed so the
+  -- migration fails loudly here instead of being mistaken for one that did.
+  DECLARE
+    v_n NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO v_n FROM user_tables
+     WHERE table_name IN ('ORGANISATION','ORG_MEMBER','ORG_SITE','ORG_INVITATION','API_KEY',
+       'SERVICE_ACCOUNT','ORG_SUBSCRIPTION','ORG_USAGE_EVENT','ORG_BILLING_INVOICE',
+       'ORG_WEBHOOK','ORG_WEBHOOK_EVENT','ORG_INTEGRATION','ORG_EXPORT','OPTIMISE_OVERRIDE');
+    IF v_n <> 14 THEN
+      RAISE_APPLICATION_ERROR(-20130, 'V013 incomplete: expected 14 tables, found ' || v_n);
+    END IF;
+  END;
 END;
 /

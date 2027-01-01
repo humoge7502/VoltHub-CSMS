@@ -23,8 +23,10 @@ module.exports = function carbonRoutes(store) {
   const safe = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
   r.use(routerBarrier({ key: 'carbon', limit: 120 }));
 
+  // AUD-14 fail-closed: an OPERATOR must not read a station they are not assigned to —
+  // including when the station cannot be resolved at all (orphaned connector_ref).
   const outOfScope = (req, stationId) =>
-    req.user.role === 'OPERATOR' && stationId != null && !(req.user.stationScope || []).includes(Number(stationId));
+    req.user.role === 'OPERATOR' && (stationId == null || !(req.user.stationScope || []).includes(Number(stationId)));
   const scopeDeny = (res) => res.status(403).json({ error: { code: 'OUT_OF_SCOPE', message: 'station not assigned' } });
   const notFound = (res, what) => res.status(404).json({ error: { code: 'NOT_FOUND', message: what } });
   const stationOfSession = (sess) => {

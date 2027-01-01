@@ -810,7 +810,7 @@
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0 AND LGPL-3.0-or-later AND MIT"
+            "expression": "Apache-2.0 AND LGPL-3.0-or-later AND MIT"
           }
         }
       ]
@@ -838,7 +838,7 @@
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0 AND LGPL-3.0-or-later"
+            "expression": "Apache-2.0 AND LGPL-3.0-or-later"
           }
         }
       ]
@@ -852,7 +852,7 @@
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0 AND LGPL-3.0-or-later"
+            "expression": "Apache-2.0 AND LGPL-3.0-or-later"
           }
         }
       ]
@@ -866,7 +866,7 @@
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0 AND LGPL-3.0-or-later"
+            "expression": "Apache-2.0 AND LGPL-3.0-or-later"
           }
         }
       ]
@@ -3680,7 +3680,7 @@
       "licenses": [
         {
           "license": {
-            "id": "(Apache-2.0 OR UPL-1.0)"
+            "expression": "(Apache-2.0 OR UPL-1.0)"
           }
         }
       ]

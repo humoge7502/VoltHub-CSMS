@@ -521,12 +521,28 @@ function createStore() {
     const nowIso = new Date().toISOString();
     for (const t of s.refresh.values()) if (t.user_id === id && !t.revoked_at) t.revoked_at = nowIso;
     for (const [k, l] of s.walletLinks) if (l.user_id === id) s.walletLinks.delete(k);
+    // Non-financial personal data goes with the identifiers: reviews (free text),
+    // notifications (payloads), vehicles (nickname/make/model) and pending wallet
+    // challenges/intents. Operational rows whose only personal datum is the surrogate
+    // user_id (sessions, reservations, invoices, payments, ledger) stay and are named in
+    // `retained` below; the audit trail keeps the account history (declared as retained).
+    for (const [rid, rv] of s.reviews) if (rv.user_id === id) s.reviews.delete(rid);
+    s.notifs = s.notifs.filter((n) => n.user_id !== id);
+    for (const [vid, v] of [...s.vehicles]) {
+      if (v.user_id === id) {
+        s.vehicles.delete(vid);
+        for (const sess of s.sessions.values()) if (sess.vehicle_id === vid) sess.vehicle_id = null;
+      }
+    }
+    for (const [k, c] of s.walletChallenges) if (c.user_id === id) s.walletChallenges.delete(k);
+    for (const [k, i] of s.walletIntents) if (i.user_id === id) s.walletIntents.delete(k);
     s.auditLog(id, 'APP_USER', id, 'ERASE', prev, 'ERASED');
     return {
       deleted: true,
       user_id: id,
-      retained: ['wallet_ledger', 'sessions', 'invoices', 'payments', 'audit_log'],
-      retained_reason: 'statutory financial-record retention — direct identifiers destroyed',
+      retained: ['wallet_ledger', 'sessions', 'reservations', 'invoices', 'payments', 'audit_log'],
+      retained_reason:
+        'statutory financial-record and audit retention — direct identifiers destroyed; retained rows reference the surrogate user_id only (audit_log keeps the account history for the legal-obligation period)',
     };
   };
   // Tariff versions are the money-path definition. The route used to mutate the

@@ -19,15 +19,15 @@ for the current cards (VH-00 … VH-16).
 
 ## State mapping
 
-| Hermes status | Skill column | Meaning |
-| --- | --- | --- |
-| `ready` | Ready | shaped, owned, worktree + branch assigned, dispatchable |
-| `running` | Running | a worker has claimed it |
-| `review` | Review | work complete, awaiting reviewer/integration |
-| `blocked` | Blocked | needs a human (needs_input) or a repair |
-| `done` | Merged | reviewed / integrated into the delivery branch |
-| `todo` | Backlog | shaped but gated behind a parent (VH-00 gate or VH-07) |
-| `archived` | Archived | discarded / test rows |
+| Hermes status | Skill column | Meaning                                                 |
+| ------------- | ------------ | ------------------------------------------------------- |
+| `ready`       | Ready        | shaped, owned, worktree + branch assigned, dispatchable |
+| `running`     | Running      | a worker has claimed it                                 |
+| `review`      | Review       | work complete, awaiting reviewer/integration            |
+| `blocked`     | Blocked      | needs a human (needs_input) or a repair                 |
+| `done`        | Merged       | reviewed / integrated into the delivery branch          |
+| `todo`        | Backlog      | shaped but gated behind a parent (VH-00 gate or VH-07)  |
+| `archived`    | Archived     | discarded / test rows                                   |
 
 ## Flow used here
 

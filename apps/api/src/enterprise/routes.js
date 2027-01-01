@@ -35,9 +35,18 @@ module.exports = function enterpriseRoutes(store) {
       return next();
     }
     return authRequired(req, res, () => {
-      const orgId = Number(req.headers['x-org-id'] || req.query.orgId || 0);
+      // Distinguish "no organisation named" from "named but malformed": a malformed or
+      // zero X-Org-Id used to fall through to the caller's first membership instead of
+      // failing closed. Treat a named-but-invalid value as a client error.
+      const rawOrg = req.headers['x-org-id'] ?? req.query.orgId;
+      const orgNamed = rawOrg !== undefined && rawOrg !== null && String(rawOrg).trim() !== '';
+      const orgId = orgNamed ? Number(rawOrg) : 0;
+      if (orgNamed && (!Number.isInteger(orgId) || orgId < 1))
+        return res
+          .status(400)
+          .json({ error: { code: 'INVALID_ORG_ID', message: 'X-Org-Id must be a positive integer' } });
       let member = null;
-      if (orgId) {
+      if (orgNamed) {
         member = es.getMember(orgId, req.user.id);
         // An explicitly named organisation the caller does not belong to is a tenant
         // wall, not a re-bootstrap: 404 (no existence leak), never a silent new org.
@@ -107,7 +116,13 @@ module.exports = function enterpriseRoutes(store) {
     safe(async (req, res) => {
       const { station_id, name, power_cap_kw } = req.body || {};
       try {
-        const site = es.addSite({ org_id: req.enterprise.org_id, station_id, name, power_cap_kw });
+        const site = es.addSite({
+          org_id: req.enterprise.org_id,
+          station_id,
+          name,
+          power_cap_kw,
+          actor: req.enterprise.user_id,
+        });
         res.status(201).json({ site });
       } catch (e) {
         res.status(e.status || 422).json({ error: { code: e.code || 'INVALID_SITE', message: e.message } });
@@ -197,7 +212,7 @@ module.exports = function enterpriseRoutes(store) {
     });
   });
   r.delete('/api-keys/:id', resolveTenant, need('api_keys:manage'), (req, res) => {
-    const k = es.revokeApiKey(req.enterprise.org_id, req.params.id);
+    const k = es.revokeApiKey(req.enterprise.org_id, req.params.id, req.enterprise.user_id);
     if (!k) return notFound(res);
     const { key_hash: _h, ...safe } = k;
     res.json({ api_key: safe, revoked: true });
@@ -242,11 +257,20 @@ module.exports = function enterpriseRoutes(store) {
       org_id: req.enterprise.org_id,
       created_at: new Date().toISOString(),
     };
+    const prev = { plan: sub.plan, status: sub.status };
     Object.assign(sub, {
       plan: String(req.body?.plan || sub.plan || 'STARTER').toUpperCase(),
       status: req.body?.status || sub.status || 'ACTIVE',
     });
     es.subscriptions.set(req.enterprise.org_id, sub);
+    try {
+      store.auditLog(req.enterprise.user_id, 'ORG_SUBSCRIPTION', req.enterprise.org_id, 'UPDATE', prev, {
+        plan: sub.plan,
+        status: sub.status,
+      });
+    } catch {
+      /* audit must not break the request */
+    }
     res.json({ subscription: sub });
   });
   r.post(
@@ -273,7 +297,19 @@ module.exports = function enterpriseRoutes(store) {
     resolveTenant,
     need('billing:manage'),
     safe(async (req, res) => {
-      const inv = es.recordInvoice({ org_id: req.enterprise.org_id, ...(req.body || {}) });
+      // Whitelist accepted fields: org_id is derived from the tenant context only. The
+      // old `{ org_id, ...req.body }` spread let a body key override the tenant and
+      // inject an invoice row into another organisation's ledger.
+      const b = req.body || {};
+      const inv = es.recordInvoice({
+        period_start: b.period_start,
+        period_end: b.period_end,
+        subtotal_inr: b.subtotal_inr,
+        tax_inr: b.tax_inr,
+        currency: b.currency,
+        org_id: req.enterprise.org_id,
+        actor: req.enterprise.user_id,
+      });
       res.status(201).json({ invoice: inv });
     })
   );
@@ -284,7 +320,12 @@ module.exports = function enterpriseRoutes(store) {
     resolveTenant,
     need('webhooks:manage'),
     safe(async (req, res) => {
-      const wh = es.createWebhook({ org_id: req.enterprise.org_id, url: req.body?.url, events: req.body?.events });
+      const wh = es.createWebhook({
+        org_id: req.enterprise.org_id,
+        url: req.body?.url,
+        events: req.body?.events,
+        created_by: req.enterprise.user_id,
+      });
       res.status(201).json({ webhook: wh });
     })
   );
@@ -299,7 +340,12 @@ module.exports = function enterpriseRoutes(store) {
   r.post('/webhooks/:id/test', resolveTenant, need('webhooks:manage'), (req, res) => {
     const wh = es.webhooks.get(Number(req.params.id));
     if (!wh || wh.org_id !== req.enterprise.org_id) return notFound(res);
-    const events = es.emitWebhookEvent(req.enterprise.org_id, 'webhook.test', { message: 'test delivery' });
+    const events = es.emitWebhookEvent(
+      req.enterprise.org_id,
+      'webhook.test',
+      { message: 'test delivery' },
+      wh.webhook_id
+    );
     res.status(201).json({ delivered: events.filter((e) => e.webhook_id === wh.webhook_id) });
   });
 
@@ -314,6 +360,7 @@ module.exports = function enterpriseRoutes(store) {
         kind: req.body?.kind,
         name: req.body?.name,
         config: req.body?.config,
+        actor: req.enterprise.user_id,
       });
       res.status(201).json({ integration: it });
     })
@@ -331,6 +378,7 @@ module.exports = function enterpriseRoutes(store) {
         kind: req.body?.kind,
         from: req.body?.from,
         to: req.body?.to,
+        actor: req.enterprise.user_id,
       });
       res.status(201).json({ export: row });
     })

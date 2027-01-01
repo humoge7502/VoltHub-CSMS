@@ -164,6 +164,18 @@ function manualOverride(store, es, site, { requested_kw = 0, reason = 'manual ov
     created_at: new Date().toISOString(),
   };
   es.overrides.push(row);
+  if (es.overrides.length > 5000) es.overrides.splice(0, es.overrides.length - 5000);
+  try {
+    store?.auditLog?.(actor ?? null, 'OPTIMISE_OVERRIDE', row.override_id, 'CREATE', null, {
+      org_id: row.org_id,
+      site_id: row.site_id,
+      requested_kw: row.requested_kw,
+      applied_kw: row.applied_kw,
+      cap_kw: row.cap_kw,
+    });
+  } catch {
+    /* audit failures must not break the override */
+  }
   return { ok: true, override: row };
 }
 

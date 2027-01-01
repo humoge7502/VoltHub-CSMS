@@ -312,7 +312,7 @@ async function main() {
       const site = await api('/sites', {
         method: 'POST',
         headers: A_ORG,
-        body: JSON.stringify({ station_id: 1, name: 'Capped Site', power_cap_kw: 40 }),
+        body: JSON.stringify({ station_id: 2, name: 'Capped Site', power_cap_kw: 40 }),
       });
       assert.equal(site.status, 201);
       const sid = site.j.site.site_id;
@@ -355,6 +355,79 @@ async function main() {
         body: JSON.stringify({ siteId: sid, requested_kw: 10 }),
       });
       assert.equal(cross.status, 404);
+    });
+
+    await t('tenant isolation: invoice body cannot override the tenant org_id', async () => {
+      const orgBId = orgB.j.organisation.org_id;
+      const inv = await api('/billing/invoices', {
+        method: 'POST',
+        headers: A_ORG,
+        body: JSON.stringify({
+          org_id: orgBId,
+          period_start: '2027-01-01',
+          period_end: '2027-01-31',
+          subtotal_inr: 1000,
+          tax_inr: 180,
+        }),
+      });
+      assert.equal(inv.status, 201);
+      assert.equal(inv.j.invoice.org_id, orgA.j.organisation.org_id, 'org_id must come from tenant context');
+      const bInvoices = await api('/billing/invoices', { headers: B_ORG });
+      assert.ok(
+        !bInvoices.j.invoices.some((i) => i.invoice_id === inv.j.invoice.invoice_id),
+        'org B must not see an injected invoice row'
+      );
+      const bad = await api('/billing/invoices', {
+        method: 'POST',
+        headers: A_ORG,
+        body: JSON.stringify({ subtotal_inr: -5 }),
+      });
+      assert.equal(bad.status, 422, 'negative amounts are rejected');
+    });
+
+    await t('tenant isolation: malformed X-Org-Id is rejected, not silently defaulted', async () => {
+      const bad = await api('/sites', { headers: { ...A_ORG, 'X-Org-Id': 'abc' } });
+      assert.equal(bad.status, 400);
+      assert.equal(bad.j.error.code, 'INVALID_ORG_ID');
+      const zero = await api('/sites', { headers: { ...A_ORG, 'X-Org-Id': '0' } });
+      assert.equal(zero.status, 400);
+    });
+
+    await t('tenant isolation: a station can be bound to only one organisation', async () => {
+      const claim = await api('/sites', {
+        method: 'POST',
+        headers: B_ORG,
+        body: JSON.stringify({ station_id: 1, power_cap_kw: 30 }),
+      });
+      assert.equal(claim.status, 409);
+      assert.equal(claim.j.error.code, 'STATION_CLAIMED');
+      const dup = await api('/sites', {
+        method: 'POST',
+        headers: A_ORG,
+        body: JSON.stringify({ station_id: 1, power_cap_kw: 30 }),
+      });
+      assert.equal(dup.status, 409, 'same-org duplicate mirrors the V013/V014 UNIQUE constraint');
+    });
+
+    await t('audit trail: enterprise mutations are recorded', async () => {
+      const before = store.audit.length;
+      const k = await api('/api-keys', {
+        method: 'POST',
+        headers: A_ORG,
+        body: JSON.stringify({ name: 'audited-key' }),
+      });
+      assert.equal(k.status, 201);
+      const rows = store.audit.slice(before);
+      assert.ok(
+        rows.some(
+          (r) =>
+            r.entity_name === 'API_KEY' &&
+            r.action === 'CREATE' &&
+            r.entity_id === String(k.j.api_key.key_id) &&
+            r.actor_user_id === login.j.user.user_id
+        ),
+        'API key creation must be audit-logged with the acting user'
+      );
     });
 
     console.log(`\nenterprise: ${pass} checks passed`);

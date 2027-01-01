@@ -456,7 +456,9 @@ async function main() {
         ADMIN_BOOTSTRAP_PASSWORD: 'x'.repeat(12),
       },
       encoding: 'utf8',
-      timeout: 20000,
+      // The driver retries a refused connect for ~50 s on a loaded host; the assertion
+      // is on the exit code, so give the spawn room instead of flaking at 20 s.
+      timeout: 120000,
     });
     assert.equal(r.status, 1, `prod boot must exit 1 without Oracle, got ${r.status}: ${r.stderr?.slice(0, 200)}`);
     // pino writes the fatal line to stdout (JSON) — accept either stream.
@@ -529,7 +531,18 @@ async function main() {
     assert.ok(row, 'account row must be anonymised in place');
     assert.equal(row.full_name, 'Deleted account');
     assert.equal(row.phone, null);
-    assert.ok(!store.users.has(0) || ![...store.users.values()].some((u) => u.email === e2));
+    assert.ok(
+      ![...store.users.values()].some((u) => u.email === e2),
+      'original email must not survive anywhere in the user table'
+    );
+    assert.ok(
+      !store.reviews || ![...store.reviews.values()].some((r) => r.user_id === reg2.j.user.user_id),
+      'reviews (free text) are erased with the account'
+    );
+    assert.ok(
+      !store.notifs.some((n) => n.user_id === reg2.j.user.user_id),
+      'notifications are erased with the account'
+    );
     assert.ok(
       store.ledgers.some((l) => l.user_id === reg2.j.user.user_id),
       'ledger retained'

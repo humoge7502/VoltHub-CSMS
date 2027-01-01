@@ -208,6 +208,9 @@ module.exports = function routes(store) {
     safe(async (req, res) => {
       // Erasure requires re-authentication: a stolen short-lived token must not be
       // enough to destroy someone's account. Same 401 shape as login (no enumeration).
+      // The password check counts against the login throttle: without it a stolen token
+      // got ~120 Argon2id verifications/min (a guessing oracle + CPU burn).
+      if (!checkLoginThrottle(req, res)) return;
       const u = store.users.get(req.user.id);
       if (!u) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'user' } });
       const pw = req.body && req.body.password;

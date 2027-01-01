@@ -48,6 +48,18 @@ function createEnterpriseStore(coreStore) {
       /* adapter failures must not break local request path */
     }
   };
+  // Every enterprise mutation lands in the platform audit trail (the module exposes
+  // audit:read / audit:export and THREAT-MODEL §2 says admin actions are audited).
+  // The principal is the platform user id; API-key callers have no user id, so those
+  // rows carry actor_user_id NULL (documented residual — the key's last_used_at and
+  // created_by remain attributable; a key-tagged actor is a follow-up).
+  const audit = (actor, entity, id, action, prev, next) => {
+    try {
+      coreStore?.auditLog?.(actor ?? null, entity, id, action, prev ?? null, next ?? null);
+    } catch {
+      /* audit failures must not break the request path */
+    }
+  };
 
   es.createOrg = ({ name, slug, owner_user_id }) => {
     const org_id = ++es.seq.org;
@@ -79,6 +91,7 @@ function createEnterpriseStore(coreStore) {
       es.upsertMember({ org_id, user_id: row.owner_user_id, role: 'OWNER' });
     }
     persist('organisations', row);
+    audit(row.owner_user_id, 'ORGANISATION', org_id, 'CREATE', null, { name: row.name, slug: row.slug });
     return row;
   };
 
@@ -101,7 +114,7 @@ function createEnterpriseStore(coreStore) {
 
   es.getMember = (org_id, user_id) => es.members.get(`${Number(org_id)}:${Number(user_id)}`) || null;
 
-  es.addSite = ({ org_id, station_id, name, power_cap_kw }) => {
+  es.addSite = ({ org_id, station_id, name, power_cap_kw, actor = null }) => {
     const site_id = ++es.seq.site;
     const cap = Number(power_cap_kw);
     const stId = Number(station_id);
@@ -125,6 +138,20 @@ function createEnterpriseStore(coreStore) {
       e.status = 422;
       throw e;
     }
+    // One station belongs to one site (V013/V014 unique constraint on org_site.station_id).
+    // Without this check a second tenant could bind someone else's station and read its
+    // analytics (productAnalytics scopes by the site table).
+    const claimed = [...es.sites.values()].find((s) => Number(s.station_id) === stId);
+    if (claimed) {
+      const e = new Error(
+        Number(claimed.org_id) === Number(org_id)
+          ? `station ${stId} already has a site in this organisation`
+          : `station ${stId} is already bound to another organisation`
+      );
+      e.code = 'STATION_CLAIMED';
+      e.status = 409;
+      throw e;
+    }
     const row = {
       site_id,
       org_id: Number(org_id),
@@ -135,6 +162,7 @@ function createEnterpriseStore(coreStore) {
     };
     es.sites.set(site_id, row);
     persist('sites', row);
+    audit(actor, 'ORG_SITE', site_id, 'CREATE', null, { station_id: stId, power_cap_kw: cap });
     return row;
   };
 
@@ -158,6 +186,7 @@ function createEnterpriseStore(coreStore) {
     };
     es.invitations.set(inv_id, row);
     persist('invitations', row);
+    audit(invited_by, 'ORG_INVITATION', inv_id, 'CREATE', null, { email: row.email, role: row.role });
     return { ...row, token };
   };
 
@@ -181,6 +210,7 @@ function createEnterpriseStore(coreStore) {
     };
     es.apiKeys.set(key_id, row);
     persist('api_keys', row);
+    audit(created_by, 'API_KEY', key_id, 'CREATE', null, { name: row.name, role: row.role, prefix });
     return { ...row, key: raw };
   };
 
@@ -192,12 +222,13 @@ function createEnterpriseStore(coreStore) {
     return null;
   };
 
-  es.revokeApiKey = (org_id, key_id) => {
+  es.revokeApiKey = (org_id, key_id, actor = null) => {
     const k = es.apiKeys.get(Number(key_id));
     if (!k || k.org_id !== Number(org_id)) return null;
     k.status = 'REVOKED';
     k.revoked_at = new Date().toISOString();
     persist('api_keys', k);
+    audit(actor, 'API_KEY', k.key_id, 'REVOKE', null, { prefix: k.prefix });
     return k;
   };
 
@@ -219,10 +250,11 @@ function createEnterpriseStore(coreStore) {
     };
     es.serviceAccounts.set(sa_id, row);
     persist('service_accounts', row);
+    audit(created_by, 'SERVICE_ACCOUNT', sa_id, 'CREATE', null, { name: row.name, role: row.role });
     return { ...row, secret: raw };
   };
 
-  es.createWebhook = ({ org_id, url, events = ['*'], secret = null }) => {
+  es.createWebhook = ({ org_id, url, events = ['*'], secret = null, created_by = null }) => {
     const webhook_id = ++es.seq.webhook;
     const row = {
       webhook_id,
@@ -235,6 +267,7 @@ function createEnterpriseStore(coreStore) {
     };
     es.webhooks.set(webhook_id, row);
     persist('webhooks', row);
+    audit(created_by, 'WEBHOOK', webhook_id, 'CREATE', null, { url: row.url, events: row.events });
     return row;
   };
 
@@ -244,11 +277,12 @@ function createEnterpriseStore(coreStore) {
       .update(typeof body === 'string' ? body : JSON.stringify(body))
       .digest('hex')}`;
 
-  es.emitWebhookEvent = (org_id, event, payload) => {
+  es.emitWebhookEvent = (org_id, event, payload, onlyWebhookId = null) => {
     const ts = new Date().toISOString();
     const out = [];
     for (const wh of es.webhooks.values()) {
       if (wh.org_id !== Number(org_id) || !wh.active) continue;
+      if (onlyWebhookId != null && wh.webhook_id !== Number(onlyWebhookId)) continue;
       if (!wh.events.includes('*') && !wh.events.includes(event)) continue;
       const body = { event, org_id: Number(org_id), payload, ts };
       const raw = JSON.stringify(body);
@@ -264,16 +298,32 @@ function createEnterpriseStore(coreStore) {
         created_at: ts,
       };
       es.webhookEvents.push(row);
+      // Bounded log: /webhooks/:id/test used to grow this without limit (memory DoS).
+      if (es.webhookEvents.length > 5000) es.webhookEvents.splice(0, es.webhookEvents.length - 5000);
       out.push(row);
     }
     return out;
   };
 
   es.addUsage = ({ org_id, metric, quantity, ts }) => {
+    const m = typeof metric === 'string' ? metric.trim() : '';
+    const q = Number(quantity);
+    if (!m || m.length > 64) {
+      const e = new Error('metric must be a non-empty string of at most 64 chars');
+      e.code = 'INVALID_METRIC';
+      e.status = 422;
+      throw e;
+    }
+    if (!Number.isFinite(q) || q < 0) {
+      const e = new Error('quantity must be a finite number >= 0');
+      e.code = 'INVALID_QUANTITY';
+      e.status = 422;
+      throw e;
+    }
     const row = {
       org_id: Number(org_id),
-      metric: String(metric),
-      quantity: Number(quantity) || 0,
+      metric: m,
+      quantity: q,
       ts: ts || new Date().toISOString(),
     };
     es.usage.push(row);
@@ -281,26 +331,43 @@ function createEnterpriseStore(coreStore) {
     return row;
   };
 
-  es.recordInvoice = ({ org_id, period_start, period_end, subtotal_inr, tax_inr = 0, currency = 'INR' }) => {
+  es.recordInvoice = ({
+    org_id,
+    period_start,
+    period_end,
+    subtotal_inr,
+    tax_inr = 0,
+    currency = 'INR',
+    actor = null,
+  }) => {
+    const sub = Number(subtotal_inr);
+    const tax = Number(tax_inr);
+    if (!Number.isFinite(sub) || sub < 0 || !Number.isFinite(tax) || tax < 0) {
+      const e = new Error('subtotal_inr and tax_inr must be finite numbers >= 0');
+      e.code = 'INVALID_AMOUNT';
+      e.status = 422;
+      throw e;
+    }
     const invoice_id = ++es.seq.invoice;
     const row = {
       invoice_id,
       org_id: Number(org_id),
       period_start,
       period_end,
-      subtotal_inr,
-      tax_inr,
-      total_inr: Math.round((Number(subtotal_inr) + Number(tax_inr)) * 100) / 100,
+      subtotal_inr: sub,
+      tax_inr: tax,
+      total_inr: Math.round((sub + tax) * 100) / 100,
       currency,
       status: 'DUE',
       created_at: new Date().toISOString(),
     };
     es.invoices.set(invoice_id, row);
     persist('invoices', row);
+    audit(actor, 'INVOICE', invoice_id, 'CREATE', null, { total_inr: row.total_inr, currency });
     return row;
   };
 
-  es.createIntegration = ({ org_id, kind, name, config }) => {
+  es.createIntegration = ({ org_id, kind, name, config, actor = null }) => {
     const id = ++es.seq.integration;
     const row = {
       integration_id: `int_${id}`,
@@ -313,10 +380,11 @@ function createEnterpriseStore(coreStore) {
     };
     es.integrations.set(row.integration_id, row);
     persist('integrations', row);
+    audit(actor, 'INTEGRATION', row.integration_id, 'CREATE', null, { kind: row.kind, name: row.name });
     return row;
   };
 
-  es.createExport = ({ org_id, kind, from, to }) => {
+  es.createExport = ({ org_id, kind, from, to, actor = null }) => {
     const id = ++es.seq.export;
     const row = {
       export_id: `exp_${id}`,
@@ -330,6 +398,7 @@ function createEnterpriseStore(coreStore) {
     };
     es.exports.set(row.export_id, row);
     persist('exports', row);
+    audit(actor, 'EXPORT', row.export_id, 'CREATE', null, { kind: row.kind });
     return row;
   };
 

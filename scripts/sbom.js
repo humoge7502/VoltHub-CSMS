@@ -63,7 +63,12 @@ const bom = {
     version: c.version,
     purl: c.purl,
     scope: c.dev ? 'optional' : 'required',
-    licenses: c.license === 'UNKNOWN' ? [] : [{ license: { id: c.license } }],
+    licenses:
+      c.license === 'UNKNOWN'
+        ? []
+        : /\s(AND|OR|WITH)\s|\(/.test(c.license)
+          ? [{ license: { expression: c.license } }]
+          : [{ license: { id: c.license } }],
   })),
 };
 fs.writeFileSync(path.join(OUT, 'SBOM.json'), JSON.stringify(bom, null, 2) + '\n');

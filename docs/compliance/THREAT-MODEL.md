@@ -97,15 +97,15 @@ availability of the API process.
 | 11  | Medium   | **Open** — ToU band resolution uses server-local `getHours()`; deployment must pin `TZ=Asia/Kolkata` and the tariff-midnight work is partial. Documented residual.                                                                                                                             | `store.resolveBandPrice`                                   |
 | 12  | Medium   | **Fixed** — refresh tokens persisted (Oracle + local); client refresh single-flight                                                                                                                                                                                                            | SEC-012; `ui.js`; `security.js`                            |
 | 13  | Medium   | **Fixed** — invoice payment restricted to the owner                                                                                                                                                                                                                                            | `routes.js`; `run.js` AUD-13                               |
-| 14  | Medium   | **Fixed** — scope checks fail closed on unresolvable station                                                                                                                                                                                                                                   | AUD-14 sites; `run.js`                                     |
+| 14  | Medium   | **Fixed** — scope checks fail closed on unresolvable station (routes, extended, control, carbon)                                                                                                                                                                                                                                   | AUD-14 sites; `run.js`                                     |
 | 15  | Medium   | **Open** — durable outbox ack still matches session events with a `LIKE 'sess:<id>:<STATE>:%'` prefix (bounded to the same session + state)                                                                                                                                                    | `routes.js markDurableProcessed`                           |
-| 16  | Medium   | **Fixed** — end register never below the measured peak (local + Oracle V011)                                                                                                                                                                                                                   | `store.stopSession`; `V011`; `run.js` AUD-16               |
+| 16  | Medium   | **Fixed** — end register never below the measured peak (local + Oracle; the clamp lives in the winning `charge_session_pkg` body — V012 — guarded by `GUARD-META-5`)                                                                                                                                                                                                                   | `store.stopSession`; `V011`; `run.js` AUD-16               |
 | 17  | Medium   | **Open** — in-process telemetry arrays (`readings`, `ticks`) are bounded only by process lifetime; worker JSONL reads whole files                                                                                                                                                              | `store.js`, `worker/src/index.js`                          |
 | 18  | Medium   | **Open by architecture** — single API process (ADR-0001); multi-replica needs shared rate-limit/mutex state                                                                                                                                                                                    | `ARCHITECTURE.md`                                          |
 | 19  | Medium   | **Open** — audit log has no hash chain / sequence anchor; schema owner can rewrite                                                                                                                                                                                                             | `V005`, `V001`                                             |
 | 20  | Low      | **Open** — web access token still in `localStorage` (15-min TTL; refresh token is httpOnly)                                                                                                                                                                                                    | `apps/web/src/lib/ui.js`                                   |
 | 21  | Low      | **Open** — `MeterValues` without an explicit `measurand` are dropped (simulator always labels them)                                                                                                                                                                                            | `gateway.js`                                               |
-| 22  | Low      | **Fixed** — export + erasure endpoints, Oracle mirror                                                                                                                                                                                                                                          | `routes.js`, `store.js`, `oracle.js`; `security.js` AUD-22 |
+| 22  | Low      | **Fixed** — export + erasure endpoints, Oracle mirror (app_user, refresh tokens, wallet_link) with local rollback on mirror failure                                                                                                                                                                                                                                          | `routes.js`, `store.js`, `oracle.js`; `security.js` AUD-22 |
 | 23  | Low      | **Accepted** — `/metrics` and `/health*` stay unauthenticated for the scrape path; they expose no secrets (counts, lag, mode). Put them behind the proxy if required.                                                                                                                          | `routes.js`                                                |
 | 24  | Low      | **Fixed** — wallet challenge origin is allow-listed                                                                                                                                                                                                                                            | `extended.js`; `wallet.js` W11                             |
 
@@ -137,9 +137,30 @@ npm test                                   # exit 0 — all suites incl. enterpr
 node apps/api/test/security.js             # 22 passed (adds AUD-01/05/22)
 node apps/api/test/wallet.js               # 15 passed (adds W11 AUD-24)
 node apps/api/test/gateway-close.js        # 13 passed (adds close 13 AUD-07)
-node apps/api/test/oracle-adapter.js       # 5 passed (adds AUD-22 oracle mirror)
+node apps/api/test/oracle-adapter.js       # 6 passed (adds AUD-22 oracle mirror + rollback)
 npm audit                                  # 0 vulnerabilities (root); apps/web 0
 ```
 
 Durable-engine (Oracle/Timescale) suites run in CI (`db-tests`, `e2e`) — not re-run
 locally in this session; see `docs/verification.md` for the standing receipts.
+
+---
+
+## 7. Second-pass independent review (2027-01-01)
+
+Two fresh-context reviewers (security + correctness) read the committed diff
+`5f83d0c..b16d958` read-only. 14 distinct findings + minor notes, all fixed; detail and
+evidence in `docs/reviews/lifecycle-audit-2027-01-01.md` §4–5. Highest impact:
+
+- **V012 replaced V011's `charge_session_pkg` body without the AUD-16 clamp** (durable
+  path regression) — fixed and now guarded by `GUARD-META-5` (static invariant).
+- **Cross-tenant writes** via `POST /billing/invoices` (`org_id` body override) and via
+  site binding of another tenant's station — fixed (field whitelist; 409
+  `STATION_CLAIMED`; `UNIQUE(org_site.station_id)` in V013 + idempotent V014).
+- **Erasure mirror** missed `wallet_link` revocation and its rollback missed
+  token/audit restoration — fixed with tests.
+- **`docker-compose.prod.yml`** required `GRAFANA_ADMIN_PASSWORD` at interpolation time,
+  breaking the documented prod command — fixed (empty default + entrypoint guard).
+
+Residuals: API-key audit actor is NULL (numeric FK; `last_used_at`/`created_by` remain);
+`org_subscription.sites_limit` not enforced.

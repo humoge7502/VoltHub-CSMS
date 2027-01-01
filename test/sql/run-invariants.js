@@ -169,6 +169,18 @@ function guardMetaChecks() {
     fails.push(
       `GUARD-META-4: ${latest || 'no body'} does not derive the connector hold from remaining BOOKED windows (F-05)`
     );
+  // AUD-16: the charge_session_pkg body that actually wins (latest migration defining it)
+  // must clamp the stop register to the recorded peak. V012 re-defines the package after
+  // V011, which silently reverted the clamp once — the exact BUG-053 drift pattern.
+  const sessBodies = files.filter((f) =>
+    /CREATE OR REPLACE PACKAGE BODY charge_session_pkg/.test(fs.readFileSync(path.join(dir, f), 'utf8'))
+  );
+  const latestSess = sessBodies.sort().pop();
+  const latestSessBody = latestSess ? fs.readFileSync(path.join(dir, latestSess), 'utf8') : '';
+  if (!latestSess || !/GREATEST\(\s*p_meter_stop\s*,\s*v_peak\s*\)/.test(latestSessBody))
+    fails.push(
+      `GUARD-META-5: ${latestSess || 'no body'} does not clamp end_meter to the recorded peak (AUD-16 — a later migration re-defined charge_session_pkg without the fix)`
+    );
   return fails;
 }
 

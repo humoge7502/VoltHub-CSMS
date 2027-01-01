@@ -843,37 +843,50 @@ function wrapWithOracle(local, pool) {
   };
 
   // AUD-22: erasure must reach Oracle — otherwise the next boot rehydrates the account
-  // with its original email/full name. Anonymise in place (the app role has no DELETE
-  // grant) and revoke every refresh token in the same transaction. On mirror failure
-  // the local identifiers are restored so the caller sees a real error, not a fake erase.
+  // with its original email/full name, its wallet link, and live refresh tokens. Anonymise
+  // in place (the app role has no DELETE grant), revoke every refresh token and every
+  // wallet_link (hydration reads revoked_at IS NULL) in the same transaction. On mirror
+  // failure the local identifiers, wallet links, token revocations and ERASE audit row are
+  // all restored so the caller sees a real error, not a half-erased account.
   const origDeleteUser = local.deleteUser.bind(local);
   local.deleteUser = async (uid) => {
-    const u = local.users.get(Number(uid));
+    const id = Number(uid);
+    const u = local.users.get(id);
     const snap = u
       ? { email: u.email, full_name: u.full_name, phone: u.phone, password_hash: u.password_hash, status: u.status }
       : null;
-    const links = [...local.walletLinks.entries()].filter(([, l]) => l.user_id === Number(uid));
+    const links = [...local.walletLinks.entries()].filter(([, l]) => l.user_id === id);
+    const liveTokens = [...local.refresh.entries()]
+      .filter(([, t]) => t.user_id === id && !t.revoked_at)
+      .map(([k]) => k);
+    const auditLen = local.audit.length;
     const out = await origDeleteUser(uid);
     try {
       await withConnSync(async () => {
         const r = await connExec(
           `UPDATE app_user SET email = :email, full_name = :name, phone = NULL, status = 'SUSPENDED', password_hash = :ph
             WHERE user_id = :id`,
-          { email: u.email, name: u.full_name, ph: u.password_hash, id: Number(uid) }
+          { email: u.email, name: u.full_name, ph: u.password_hash, id }
         );
         if (r.rowsAffected !== 1) throw new Error(`app_user ${uid} not found in Oracle`);
         await connExec(
           `UPDATE refresh_token SET revoked_at = SYSTIMESTAMP WHERE user_id = :id AND revoked_at IS NULL`,
-          {
-            id: Number(uid),
-          }
+          { id }
         );
+        await connExec(`UPDATE wallet_link SET revoked_at = SYSTIMESTAMP WHERE user_id = :id AND revoked_at IS NULL`, {
+          id,
+        });
         await mirrorConn.commit();
       });
       return out;
     } catch (e) {
       if (snap && u) Object.assign(u, snap);
       for (const [k, l] of links) local.walletLinks.set(k, l);
+      for (const k of liveTokens) {
+        const t = local.refresh.get(k);
+        if (t) t.revoked_at = null;
+      }
+      if (local.audit.length > auditLen) local.audit.length = auditLen;
       throw fromMirrorInsertError(e);
     }
   };
