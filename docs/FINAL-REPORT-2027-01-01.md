@@ -3,12 +3,17 @@
 **Directive:** "VoltHub — Autonomous Company-Building Master Directive" (30 sections).
 **Baseline:** `main` @ `5f83d0c` (v1.8.1). **Delivery branch:** `fix/audit-remediation-enterprise-layer`
 (**code commit `60de64d`** + this documentation commit). Everything is committed on the
-branch; **nothing pushed** — main is untouched and no PR was opened (needs the founder's
+branch; **pushed to the branch only** — main is untouched and no PR was opened (needs the founder's
 approval).
 
 > Evidence rule: this report distinguishes what was **run** (with command + result),
 > what is **written** (docs/models), and what is **blocked externally**. No customer,
 > certification, deployment or transaction is claimed.
+>
+> **Superseded snapshot:** this is the earlier 2027-01-01 session report. Counts and
+> scope have since moved (enterprise 11 checks, 10 OCPP 2.0.1 tests, 35 `page.js`
+> routes / 39 routes built, 100–10k charger scale bench, OCPP 2.0.1 gateway live).
+> `docs/FINAL_REPORT.md` is the current state of record.
 
 ---
 
@@ -30,7 +35,7 @@ that baseline this session added:
    RBAC matrix, API keys (sha256 at rest, revocable, `X-API-Key`), service accounts,
    subscriptions/usage/billing records, HMAC-signed webhooks, integration registry,
    exports, ROI engine, product analytics (demo/test/prod separated), Optimise what-if
-   and a site-cap-bounded manual override. 7-check suite wired into `npm test`; Oracle
+   and a site-cap-bounded manual override. 11-check suite wired into `npm test`; Oracle
    `V013` + Timescale `T005` schemas; OpenAPI 82 → **104 paths**.
 3. **Company packages** — threat model + AUD remediation ledger, ASVS/API-security
    mapping, regulatory applicability matrix, 8 counsel-review legal templates, IP
@@ -52,16 +57,16 @@ or buyer conversations, production domain/TLS, and 9 residual audit items (see �
 
 ## B. Technical audit
 
-| Area         | State after this session                                                                                                                                                                                                                                                                             | Receipt                           |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Architecture | modular monolith (Express + OCPP gateway on :4000) + relay worker; two engines behind a store port; in-transaction outbox                                                                                                                                                                            | `ARCHITECTURE.md`, ADRs 0001–0018 |
-| Apps         | api, worker, simulator, web (Next 16, 18+ routes), ai (Python sidecar), packages/shared + ocpp-messages                                                                                                                                                                                              | `apps/*`                          |
-| Databases    | Oracle 23ai: V001–V013 (12→13 migrations), PL/SQL packages, no-DELETE role; TimescaleDB: T001–T005 hypertables/caggs/control/enterprise analytics                                                                                                                                                    | `db/oracle`, `db/timescale`       |
-| OCPP         | 1.6J core + Smart Charging + 10 awaited management commands; conformance statement; **2.0.1/2.1 not implemented**                                                                                                                                                                                    | `docs/ocpp-1.6-conformance.md`    |
-| Integrations | OpenAPI 104 paths, webhooks HMAC, API keys, exports, wallet rail (EIP-191), CarbonPilot (ADR-0017)                                                                                                                                                                                                   | `apps/api/src/*`                  |
-| Security     | 22 security tests; AUD ledger: 14 fixed/mitigated, 9 open (AUD-04, 11, 15, 17, 18, 19, 20, 21, 23); boot fails closed on published secrets/unreachable Oracle; `npm audit` 0/0                                                                                                                       | `docs/compliance/THREAT-MODEL.md` |
-| Performance  | E1b/E3/E6 optimisation benchmarks documented; k6 nightly CI; **no 100–10k charger benchmark suite**                                                                                                                                                                                                  | `docs/perf.md`                    |
-| Testing      | `npm test` exit 0: relay 14, API 47, security 22, rate-limit, xlayer, OCPP remote/commands, gateway 13, control 17, control-AES 6, carbon 8, wallet 15, oracle-adapter 5, ai contract 11, twin 12, enterprise 7, race, SQL invariants, OpenAPI drift+snapshot; Python pytest + k6 + Playwright in CI | verification log 2027-01-01       |
+| Area         | State after this session                                                                                                                                                                                                                                                                                            | Receipt                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Architecture | modular monolith (Express + OCPP gateway on :4000) + relay worker; two engines behind a store port; in-transaction outbox                                                                                                                                                                                           | `ARCHITECTURE.md`, ADRs 0001–0018 |
+| Apps         | api, worker, simulator, web (Next 16, 18+ routes), ai (Python sidecar), packages/shared + ocpp-messages                                                                                                                                                                                                             | `apps/*`                          |
+| Databases    | Oracle 23ai: V001–V013 (12→13 migrations), PL/SQL packages, no-DELETE role; TimescaleDB: T001–T005 hypertables/caggs/control/enterprise analytics                                                                                                                                                                   | `db/oracle`, `db/timescale`       |
+| OCPP         | 1.6J core + Smart Charging + 10 awaited management commands; conformance statement; **2.0.1/2.1 not implemented**                                                                                                                                                                                                   | `docs/ocpp-1.6-conformance.md`    |
+| Integrations | OpenAPI 104 paths, webhooks HMAC, API keys, exports, wallet rail (EIP-191), CarbonPilot (ADR-0017)                                                                                                                                                                                                                  | `apps/api/src/*`                  |
+| Security     | 22 security tests; AUD ledger: 14 fixed/mitigated, 9 open (AUD-04, 11, 15, 17, 18, 19, 20, 21, 23); boot fails closed on published secrets/unreachable Oracle; `npm audit` 0/0                                                                                                                                      | `docs/compliance/THREAT-MODEL.md` |
+| Performance  | E1b/E3/E6 optimisation benchmarks documented; k6 nightly CI; **no 100–10k charger benchmark suite**                                                                                                                                                                                                                 | `docs/perf.md`                    |
+| Testing      | `npm test` exit 0: relay 14, API 47, security 22, rate-limit, xlayer, OCPP remote/commands, gateway 13, control 17, control-AES 6, carbon 8, wallet 15, oracle-adapter 6, ai contract 11, twin 12, enterprise 11, ocpp-v201 10, race, SQL invariants, OpenAPI drift+snapshot; Python pytest + k6 + Playwright in CI | verification log 2027-01-01       |
 
 **Known technical debt (unchanged/added):** enterprise data is in-process (not yet
 persisted through the Oracle adapter despite V013); SSO/MFA absent; single API process
@@ -82,7 +87,7 @@ Full matrix: **`docs/EXECUTION_REGISTER.md`** (engineering register REG-01…REG
 | 5.1 Core CSMS                       | COMPLETE                                                              | tests + 104 OpenAPI paths                                                                                |
 | 5.2 Optimise                        | COMPLETE (core + what-if/override)                                    | control/AES/twin tests; E1b/E6                                                                           |
 | 5.3 Intelligence                    | PARTIAL                                                               | AI contract 11; forecast/anomaly/model card/drift/explain; health-score & predictive maintenance missing |
-| 5.4 Enterprise                      | PARTIAL                                                               | enterprise.js 7/7; in-memory, DB tenancy/SSO/PSP missing                                                 |
+| 5.4 Enterprise                      | PARTIAL                                                               | enterprise.js 11/11; in-memory, DB tenancy/SSO/PSP missing                                               |
 | 5.5 Integrations                    | PARTIAL                                                               | webhooks/API keys/exports; real adapters missing                                                         |
 | 6 OCPP 2.0.1/2.1                    | NOT STARTED / BLOCKED (certification)                                 | 1.6J conformance statement only                                                                          |
 | 7 Hardware safety                   | PARTIAL                                                               | caps/envelope/commands/audit; no live hardware                                                           |
@@ -230,12 +235,12 @@ where noted).
 | Branch                    | `fix/audit-remediation-enterprise-layer` (created from `main` @ `5f83d0c`)                                                                                                                                                         |
 | Commits                   | `60de64d` fix(security)/feat(enterprise) code+tests+schemas; docs commit = branch tip (this report, register, compliance/legal/ip/company/commercial docs, SBOM + financial-model scripts)                                         |
 | Working tree              | clean at the docs commit. After it, a concurrently produced work-in-progress appeared untracked: `packages/ocpp-messages/src/v201.js` (OCPP 2.0.1 message validators) + an export line in `index.js` — left uncommitted for review |
-| Pushed                    | **No** — no push, no PR (awaits founder approval)                                                                                                                                                                                  |
-| Tests (local, 2027-01-01) | `npm test` exit 0 (all suites, 104 OpenAPI paths); security 22; run 47; wallet 15; gateway-close 13; oracle-adapter 5; enterprise 7; eslint clean; prettier clean                                                                  |
+| Pushed                    | Yes — `origin/fix/audit-remediation-enterprise-layer` (main untouched; no PR opened)                                                                                                                                               |
+| Tests (local, 2027-01-01) | `npm test` exit 0 (all suites, 104 OpenAPI paths); security 22; run 47; wallet 15; gateway-close 13; oracle-adapter 6; enterprise 11; ocpp-v201 10; eslint clean; prettier clean                                                   |
 | Dependency audit          | 0 root / 0 web (`ws` 8.23.4 override)                                                                                                                                                                                              |
 | Compose                   | base OK; prod overlay OK with required env                                                                                                                                                                                         |
 | Generated artefacts       | `docs/ip/SBOM.json`, `docs/company/VoltHub-Financial-Model.xlsx`, `docs/openapi.json` (104 paths)                                                                                                                                  |
-| CI                        | not run for this branch (no push). Expected: all jobs green on the local evidence; durable `db-tests`/`e2e` and `ui`/`ai` jobs remain to confirm on a runner                                                                       |
+| CI                        | branch pushed, so ci.yml runs on the branch (**no PR opened**). Expected: all jobs green on the local evidence; `db-tests`/`e2e` and `ai` jobs cannot be reproduced locally                                                        |
 | Rollback                  | `git checkout main` (working tree clean, branch remains); or `git branch -D fix/audit-remediation-enterprise-layer` to discard — main untouched                                                                                    |
 
 **How to push when approved:**

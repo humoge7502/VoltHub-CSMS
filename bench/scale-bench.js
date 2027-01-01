@@ -158,10 +158,17 @@ async function main() {
   const list = sizes.length ? sizes : [100];
   const port = 4129;
   const results = [];
+  let failed = false;
   for (const n of list) {
     const { result, server } = await runCount(n, port);
     results.push(result);
     console.log(JSON.stringify(result));
+    // Gate, not just a report: CI runs this step to catch regressions in boot fan-out.
+    // Any charger that failed to connect or errored is a red bench.
+    if (result.errors > 0 || result.connected < n) {
+      failed = true;
+      console.error(`scale bench FAILED: ${result.connected}/${n} connected, ${result.errors} errors`);
+    }
     await new Promise((r) => server.close(r));
     // isolate fresh process-per-size would be cleaner; here we only support single-size per process if needed
     if (list.length > 1) {
@@ -169,6 +176,7 @@ async function main() {
       break;
     }
   }
+  if (failed) process.exit(1);
 }
 
 main().catch((e) => {

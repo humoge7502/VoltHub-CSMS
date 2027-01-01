@@ -13,8 +13,9 @@ vs **PENDING** (blocked here; exact command given). No claim without a receipt.
 | API              | `node apps/api/test/run.js`                            | **47 passed** (adds AUD-09, AUD-10, AUD-13, AUD-14, AUD-16)                                                         |
 | Wallet           | `node apps/api/test/wallet.js`                         | **15 passed** (adds W11 AUD-24)                                                                                     |
 | Gateway          | `node apps/api/test/gateway-close.js`                  | **13 passed** (adds raw-socket AUD-07)                                                                              |
-| Oracle adapter   | `node apps/api/test/oracle-adapter.js`                 | **5 passed** (adds AUD-22 mirror)                                                                                   |
+| Oracle adapter   | `node apps/api/test/oracle-adapter.js`                 | **6 passed** (adds AUD-22 mirror)                                                                                   |
 | Enterprise       | `node apps/api/test/enterprise.js`                     | **11 passed** (tenant isolation, RBAC, API keys, webhooks, ROI, analytics, optimise override, station claim, audit) |
+| OCPP 2.0.1       | `node apps/api/test/ocpp-v201.js`                      | **10 passed** (incl. SecurityEventNotification audit-row assertion)                                                 |
 | Dependency audit | `npm audit` (root + apps/web)                          | **0 / 0** after `ws` 8.23.4 override                                                                                |
 | Compose config   | `docker compose config -q` (base; prod overlay w/ env) | OK / OK                                                                                                             |
 | SBOM             | `node scripts/sbom.js`                                 | 356 components → `docs/ip/SBOM.json`                                                                                |

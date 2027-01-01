@@ -1,6 +1,6 @@
 # VoltHub CSMS — Final Autonomous Execution Report
 
-**Date:** 2027-01-01 · **Branch:** `fix/audit-remediation-enterprise-layer` · **HEAD:** `197cb9e` (all work committed on this branch; `45895c6` integrated OCPP 2.0.1 / enterprise / scale bench, `b9372b5` was the independent-review remediation commit)
+**Date:** 2027-01-01 · **Branch:** `fix/audit-remediation-enterprise-layer` · **Head:** branch tip (all work committed and pushed; last code commit `b6a8298`, before it `2389cf4`, `5ec05f0` CI/OCPP-audit gate, `197cb9e` CodeQL crypto fix, `45895c6` OCPP 2.0.1 / enterprise / scale bench, `b9372b5` independent-review remediation)
 
 ---
 
@@ -86,6 +86,6 @@ VoltHub CSMS is now a verified, multi-engine EV charging operations, determinist
 ## K. Final Repository State
 
 - Branch: `fix/audit-remediation-enterprise-layer`
-- HEAD: `197cb9e` plus the workflow/OCPP-audit-fix commit on top (all changes committed; pushed to `origin/fix/audit-remediation-enterprise-layer`; no push to `main` performed).
+- HEAD: branch tip `fix/audit-remediation-enterprise-layer` (all changes committed and pushed; no push to `main` performed). Run `git log -1` for the exact hash — the branch advanced past `197cb9e` with the CI/OCPP-audit gate (`5ec05f0`) and two test-exit fixes (`2389cf4`, `b6a8298`).
 - CI/local gates: lint clean, format clean, `npm test` exit 0, web build exit 0.
-- Rollback: `git revert` the workflow/OCPP-audit-fix commit (or reset branch to `197cb9e`) if reverting all changes; no history rewritten.
+- Rollback: `git revert` the commits after `197cb9e` (or reset the branch to `197cb9e`) if reverting this cycle's workflow/test changes; no history rewritten.

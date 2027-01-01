@@ -50,7 +50,7 @@ Working-tree changes on top of `5f83d0c` (not yet released; blueprint: `docs/EXE
   subscriptions, usage events, billing invoice records, webhooks (HMAC-SHA256 test +
   event log), integration registry, exports, ROI engine (single benefit stream, no
   double counting), product analytics (demo/test/production separated), Optimise
-  what-if and manual override bounded by the site power cap — 7-check `enterprise.js`
+  what-if and manual override bounded by the site power cap — 11-check `enterprise.js`
   suite wired into `npm test`; Oracle `V013` + Timescale `T005` schemas added.
 - New OpenAPI paths (104 total): organisations, sites, invitations, rbac, api-keys,
   service-accounts, subscriptions, usage, billing, webhooks, integrations, exports,

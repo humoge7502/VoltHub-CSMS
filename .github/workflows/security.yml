@@ -13,7 +13,7 @@
 # NOTE ON PINNING: actions are pinned to major tags for readability. For full
 # OpenSSF Scorecard credit (pinned-dependencies check), resolve each major tag
 # to a full commit SHA once and pin to that — e.g.
-#   actions/checkout@v4 -> actions/checkout@<40-char-sha>
+#   actions/checkout@v7 -> actions/checkout@<40-char-sha>
 
 name: security
 
