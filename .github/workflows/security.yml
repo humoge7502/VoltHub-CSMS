@@ -73,6 +73,9 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repo config allowlists the RFC 6455 sample Sec-WebSocket-Key literal
+          # used by the AUD-07 raw-socket test (exact literal only, not the path).
+          GITLEAKS_CONFIG: .gitleaks.toml
 
   supply-chain:
     name: Trivy (vuln + misconfig)
