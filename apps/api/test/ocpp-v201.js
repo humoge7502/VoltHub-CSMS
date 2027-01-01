@@ -252,6 +252,13 @@ async function main() {
   ws.close();
   await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => server.close(r));
+  // STORE=oracle: close the oracledb pool too, otherwise the open pool keeps the
+  // event loop alive after the suite finishes (same fix as race.js).
+  try {
+    await store._oracle?.pool?.close(0);
+  } catch {
+    /* local mode: no pool */
+  }
   console.log('\nOCPP 2.0.1 tests: 10 passed');
 }
 

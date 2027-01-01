@@ -434,6 +434,14 @@ async function main() {
   } finally {
     server.closeAllConnections && server.closeAllConnections();
     await new Promise((r) => server.close(r));
+    // STORE=oracle: the oracledb pool keeps the event loop alive, so closing the HTTP
+    // server alone left the db-tests DB-backed step sitting on "11 checks passed"
+    // until cancelled. Close the pool too (same fix as race.js).
+    try {
+      await store._oracle?.pool?.close(0);
+    } catch {
+      /* local mode: no pool */
+    }
   }
 }
 main().catch((e) => {
