@@ -1,0 +1,148 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2027-01-01T15:52:27.414Z",
+    "component": {
+      "type": "application",
+      "name": "volthub-csms",
+      "version": "1.8.1"
+    },
+    "note": "Generated from package.json manifests; run npm audit / license-checker for full transitive tree."
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "@eslint/js",
+      "version": "^10.0.1",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "c8",
+      "version": "^12.0.0",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "eslint",
+      "version": "^10.10.0",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "eslint-plugin-react-hooks",
+      "version": "^7.1.1",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "globals",
+      "version": "^17.12.0",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "prettier",
+      "version": "^3.3.3",
+      "source": "root-dev"
+    },
+    {
+      "type": "library",
+      "name": "@node-rs/argon2",
+      "version": "^2.2.0",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "cors",
+      "version": "^2.8.5",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "ethers",
+      "version": "^6.17.0",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "express",
+      "version": "^5.2.1",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "express-rate-limit",
+      "version": "^8.7.0",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "jsonwebtoken",
+      "version": "^9.0.2",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "pg",
+      "version": "^8.23.0",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "pino",
+      "version": "^10.3.1",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "ws",
+      "version": "^8.18.0",
+      "source": "apps/api"
+    },
+    {
+      "type": "library",
+      "name": "ethers",
+      "version": "^6.17.0",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "lucide-react",
+      "version": "^1.61.0",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "motion",
+      "version": "^14.6.0",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "next",
+      "version": "^16.4.3",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "^19.3.1",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "react-dom",
+      "version": "^19.3.1",
+      "source": "apps/web"
+    },
+    {
+      "type": "library",
+      "name": "playwright",
+      "version": "^1.64.1",
+      "source": "apps/web-dev"
+    }
+  ]
+}

@@ -37,9 +37,8 @@ jobs:
           node scripts/gen-openapi.js --check
       - name: Hermetic test suites (local store)
         run: |
-          npm run test -w apps/api
-          npm run test -w apps/worker --if-present
-          npm run test -w apps/simulator --if-present
+          npm test
+          npm run test:race
       - name: Web build (match ci.yml)
         working-directory: apps/web
         run: |

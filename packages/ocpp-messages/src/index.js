@@ -19,6 +19,7 @@ function parse(raw) {
   if (type === 4) return { kind: 'ERROR', uid, code: a, desc: b };
   throw new Error('OCPP_BAD_TYPE');
 }
+const v201 = require('./v201');
 const ACTIONS = [
   'BootNotification',
   'Heartbeat',
@@ -28,4 +29,4 @@ const ACTIONS = [
   'MeterValues',
   'StopTransaction',
 ];
-module.exports = { call, result, callError, parse, ACTIONS };
+module.exports = { call, result, callError, parse, ACTIONS, v201 };

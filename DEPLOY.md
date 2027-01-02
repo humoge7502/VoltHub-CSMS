@@ -104,7 +104,10 @@ the local store rather than pretending).
 - `GET /api/v1/metrics` — Prometheus text (req rate, p95 ring, outbox depth/age, dead
   letters, relay heartbeat, pool, OCPP).
 - Grafana profile: `docker compose --env-file .env -f infra/docker-compose.yml --profile observability up -d`
-  (Timescale datasource + load dashboard, provisioned from `infra/grafana/`).
+  (Timescale datasource + load dashboard, provisioned from `infra/grafana/`). With the
+  production overlay the container refuses to start unless `GRAFANA_ADMIN_PASSWORD` is set
+  (the overlay itself does not fail interpolation, so the prod command stays valid with the
+  profile off).
 
 Three rules cover the telemetry pipeline; the old `lag_probe=ok` log line is gone because
 it could not distinguish "the relay is busy" from "the relay is dead".

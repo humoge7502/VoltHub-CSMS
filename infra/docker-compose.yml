@@ -7,10 +7,11 @@ services:
       ORACLE_PASSWORD: volthub_dev_pwd
       APP_USER: volthub
       APP_USER_PASSWORD: volthub_dev_pwd
-    # BIND_ADDR defaults to all interfaces for Docker Desktop compatibility; set
-    # BIND_ADDR=127.0.0.1 in .env to keep published ports off the LAN. TS_HOST_PORT
-    # exists because 5432 is often taken by another local Postgres.
-    ports: ['${BIND_ADDR:-0.0.0.0}:${ORACLE_HOST_PORT:-1521}:1521']
+    # AUD-02: database ports are published to loopback only. The API/worker reach the
+    # engines over the compose network, so a LAN-exposed 1521/5432 was pure attack
+    # surface (the bind address is no longer inherited from BIND_ADDR, which governs
+    # the app ports). TS_HOST_PORT exists because 5432 is often taken locally.
+    ports: ['127.0.0.1:${ORACLE_HOST_PORT:-1521}:1521']
     volumes:
       - oracle-data:/opt/oracle/oradata
     # Schema + seed are applied by scripts/migrate.sh (DEPLOY.md §3) — single
@@ -32,7 +33,7 @@ services:
       POSTGRES_DB: volthub
       POSTGRES_USER: volthub
       POSTGRES_PASSWORD: volthub_dev_pwd
-    ports: ['${BIND_ADDR:-0.0.0.0}:${TS_HOST_PORT:-5432}:5432']
+    ports: ['127.0.0.1:${TS_HOST_PORT:-5432}:5432']
     volumes:
       - ts-data:/var/lib/postgresql/data
     # Schema (T001/T002 caggs) applied via scripts/migrate.sh (DEPLOY.md §3). A
@@ -183,6 +184,10 @@ services:
   grafana:
     image: grafana/grafana:11.2.0
     container_name: volthub-grafana
+    environment:
+      # AUD-02/U-06: no silent image-default admin/admin login. Demo keeps a known
+      # local password (documented); the production overlay requires a real one.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-volthub-demo-admin}
     ports: ['${BIND_ADDR:-0.0.0.0}:${GRAFANA_HOST_PORT:-3001}:3000']
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

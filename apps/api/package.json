@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node src/server.js",
-    "test": "node test/run.js",
+    "test": "node test/run.js && node test/enterprise.js && node test/ocpp-v201.js",
     "test:race": "node test/race.js"
   },
   "dependencies": {

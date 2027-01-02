@@ -8,13 +8,17 @@
    ============================================================ */
 
 :root {
-  /* surfaces */
-  --bg: #0b0e11;
-  --s1: #11151a;
-  --s2: #171c23;
-  --s3: #1f2630;
-  --hair: rgba(255, 255, 255, 0.08);
-  --hair2: rgba(255, 255, 255, 0.16);
+  /* surfaces — one dark ramp, each step lifting the panel off the page */
+  --bg: #090c10;
+  --s1: #0e1319;
+  --s2: #141a22;
+  --s3: #1b232e;
+  --s4: #232e3b;
+  --hair: rgba(255, 255, 255, 0.075);
+  --hair2: rgba(255, 255, 255, 0.15);
+  --hair3: rgba(255, 255, 255, 0.26);
+  /* a lit top edge on every panel (inset highlight), tinted to the surface */
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.045);
 
   /* text */
   --tx: #e8eaed;
@@ -35,7 +39,7 @@
   --ok: #3ecf8e;
   --occ: #e8a13c;
   --rsv: #7b8cff;
-  --bad: #e5484d;
+  --bad: #f2666b; /* 5.7:1 on --s1 — #e5484d measured 4.47:1 on --s2 (below AA at 11.5px pill text) */
   --off: #5c6670;
 
   /* spacing scale (4px base) */
@@ -91,7 +95,7 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: radial-gradient(1100px 520px at 78% -140px, rgba(198, 242, 78, 0.05), transparent 68%), var(--bg);
   color: var(--tx);
   font:
     14px/1.5 var(--font-sans),
@@ -124,22 +128,26 @@ h3,
 }
 
 .display {
-  font-size: clamp(2.4rem, 6.5vw, 5.5rem);
-  line-height: 0.95;
+  font-size: clamp(2.5rem, 6.2vw, 5.4rem);
+  line-height: 0.92;
   font-weight: 700;
+  letter-spacing: -0.045em;
 }
 
 h1 {
-  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+  font-size: clamp(1.65rem, 3.2vw, 2.45rem);
   line-height: 1.02;
+  letter-spacing: -0.035em;
 }
 h2 {
-  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
   line-height: 1.1;
+  letter-spacing: -0.025em;
 }
 h3 {
-  font-size: 1rem;
+  font-size: 0.95rem;
   line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -260,7 +268,11 @@ a {
   position: sticky;
   top: 0;
   z-index: var(--z-nav);
-  background: var(--bg);
+  /* translucent glass over the page: the grid scrolls under the bar instead of being
+     sliced by an opaque slab */
+  background: rgba(9, 12, 16, 0.78);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
   border-bottom: 1px solid var(--hair);
   /* with viewportFit=cover the bar is the thing that touches the notch */
   padding-top: env(safe-area-inset-top);
@@ -269,19 +281,21 @@ a {
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 calc(var(--sp-5) + env(safe-area-inset-right)) 0 calc(var(--sp-5) + env(safe-area-inset-left));
-  min-height: 56px;
+  min-height: 58px;
   display: flex;
   align-items: center;
   flex-wrap: wrap; /* the mobile drawer takes a full row below the bar */
-  gap: var(--sp-4);
+  gap: var(--sp-2);
 }
 
 .brand {
   font-family: var(--font-display), 'Bricolage Grotesque', sans-serif;
   font-weight: 700;
+  font-size: 17px;
   letter-spacing: 0.02em;
   text-decoration: none;
   white-space: nowrap;
+  margin-right: var(--sp-3);
 }
 .brand b {
   background: var(--cream);
@@ -292,15 +306,15 @@ a {
 
 .nav {
   display: flex;
-  gap: var(--sp-1);
-  margin-left: var(--sp-2);
+  gap: 1px;
 }
 .nav a {
-  padding: 8px 9px;
-  border-radius: var(--r-s);
+  padding: 8px 11px;
+  border-radius: 7px;
   color: var(--tx2);
   text-decoration: none;
   font-weight: 500;
+  font-size: 13.5px;
   white-space: nowrap;
   transition:
     color var(--dur) var(--ease-out),
@@ -316,19 +330,166 @@ a {
   box-shadow: inset 0 -2px 0 var(--lime);
 }
 
-.topbar .end {
+/* Console mega-menu — the fifteen operator routes live in one sheet (Operate /
+   Measure / Manage) instead of a second header row. */
+.console-menu {
+  position: relative;
+}
+.console-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tx2);
+  font:
+    500 13.5px/1.3 var(--font-sans),
+    'IBM Plex Sans',
+    sans-serif;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
+.console-btn:hover,
+.console-btn[aria-expanded='true'] {
+  color: var(--tx);
+  background: var(--s2);
+}
+.console-btn.on {
+  color: var(--tx);
+  box-shadow: inset 0 -2px 0 var(--lime);
+}
+.console-btn svg {
+  transition: transform var(--dur) var(--ease-out);
+}
+.console-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.console-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  /* centred on the trigger and clamped inside the viewport: a left-anchored 680px
+     sheet ran off the right edge below ~1240px and gave the page a horizontal scrollbar */
+  left: 50%;
+  translate: -50% 0;
+  z-index: var(--z-drawer);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(184px, 1fr));
+  gap: var(--sp-2) var(--sp-5);
+  min-width: 680px;
+  max-width: calc(100vw - 32px);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  background: var(--s1);
+  border: 1px solid var(--hair2);
+  border-radius: var(--r-l);
+  box-shadow: var(--sh-3), var(--edge);
+  animation: sheet-in 160ms var(--ease-out);
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+  }
+}
+.console-col {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+}
+.console-col-h {
+  padding: 0 8px 6px;
+  color: var(--tx3);
+}
+.console-panel a {
+  display: grid;
+  gap: 1px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  text-decoration: none;
+  color: var(--tx);
+  font-weight: 500;
+  font-size: 13px;
+  transition: background-color var(--dur) var(--ease-out);
+}
+.console-panel a:hover {
+  background: var(--s2);
+}
+.console-panel a.on {
+  background: var(--s2);
+  box-shadow: inset 2px 0 0 var(--lime);
+}
+.console-item-h {
+  color: var(--tx3);
+  font-weight: 400;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* right-hand tools: search trigger + account links */
+.topbar-tools {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   white-space: nowrap;
 }
+.cmdk-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 7px 0 12px;
+  border: 1px solid var(--hair2);
+  border-radius: 999px;
+  background: var(--s1);
+  color: var(--tx3);
+  font:
+    500 12.5px/1 var(--font-sans),
+    'IBM Plex Sans',
+    sans-serif;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
+.cmdk-trigger:hover {
+  border-color: var(--hair3);
+  color: var(--tx2);
+  background: var(--s2);
+}
+.cmdk-trigger kbd {
+  margin-left: 6px;
+  border: 1px solid var(--hair2);
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: var(--bg);
+  color: var(--tx3);
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.topbar .end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
 .topbar .end a {
   color: var(--tx2);
   text-decoration: none;
   font-weight: 500;
+  font-size: 13.5px;
   padding: 8px 8px;
-  border-radius: var(--r-s);
+  border-radius: 7px;
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
 }
 .topbar .end a:hover,
 .topbar .end button.linklike:hover {
@@ -342,36 +503,44 @@ a {
   border: 0;
   color: var(--tx2);
   font: inherit;
+  font-size: 13.5px;
   text-decoration: none;
   font-weight: 500;
   padding: 8px 10px;
-  border-radius: var(--r-s);
+  border-radius: 7px;
   cursor: pointer;
 }
 
 /* compact the wide nav before it collapses into the drawer */
 @media (max-width: 1360px) {
-  .nav a {
-    padding: 8px 9px;
+  .nav a,
+  .console-btn {
+    padding: 8px 8px;
   }
   .topbar .end a {
     padding: 8px 6px;
   }
+  .cmdk-trigger span {
+    display: none;
+  }
 }
 
-/* mobile drawer */
-.menu-btn {
+/* mobile controls */
+.topbar-mobile {
   display: none;
   margin-left: auto;
+  gap: 6px;
+}
+.menu-btn {
   background: none;
   border: 1px solid var(--hair2);
-  border-radius: var(--r-s);
+  border-radius: 7px;
   color: var(--tx);
   height: 36px;
   padding: 0 12px;
   font:
     600 12px/1 var(--font-sans),
-    Inter,
+    'IBM Plex Sans',
     sans-serif;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -382,13 +551,13 @@ a {
 
 @media (max-width: 1120px) {
   .topbar .nav,
-  .topbar .end {
+  .console-menu,
+  .topbar-tools {
     display: none;
   }
-  .menu-btn {
+  .topbar-mobile {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
   }
   .drawer {
     display: grid;
@@ -441,13 +610,13 @@ a {
 .btn {
   height: 36px;
   padding: 0 16px;
-  border-radius: var(--r-s);
+  border-radius: 7px;
   border: 1px solid var(--hair2);
   background: transparent;
   color: var(--tx);
   font:
     600 13px/1 var(--font-sans),
-    Inter,
+    'IBM Plex Sans',
     sans-serif;
   cursor: pointer;
   white-space: nowrap;
@@ -459,6 +628,7 @@ a {
     background-color var(--dur) var(--ease-out),
     border-color var(--dur) var(--ease-out),
     color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
     transform var(--dur) var(--ease-out);
 }
 .btn.sm {
@@ -467,9 +637,12 @@ a {
   font-size: 12px;
 }
 .btn.pri {
-  background: var(--cream);
+  background: linear-gradient(180deg, var(--cream-hi), var(--cream));
   color: var(--carbon);
-  border-color: var(--cream);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 8px 22px rgba(255, 253, 208, 0.07);
 }
 .btn.lime {
   background: var(--lime);
@@ -520,24 +693,34 @@ button:focus-visible,
 input,
 select,
 textarea {
-  background: var(--s2);
+  background: var(--s1);
   border: 1px solid var(--hair2);
   color: var(--tx);
-  border-radius: var(--r-s);
+  border-radius: 7px;
   height: 36px;
   padding: 0 12px;
   width: 100%;
   font:
     400 14px/1.4 var(--font-sans),
-    Inter,
+    'IBM Plex Sans',
     sans-serif;
   caret-color: var(--cream);
-  transition: border-color var(--dur) var(--ease-out);
+  transition:
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--hair3);
 }
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--cream);
+  background: var(--s2);
+  box-shadow: 0 0 0 3px rgba(255, 253, 208, 0.12);
 }
 input::placeholder {
   color: var(--tx3);
@@ -563,21 +746,38 @@ label.f {
 /* ---------- cards & data ---------- */
 
 .card {
-  background: var(--s1);
+  /* a lit top edge + surface tint: the panel reads as a machined plate, not a box */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 42%), var(--s1);
   border: 1px solid var(--hair);
   border-radius: var(--r-m);
   padding: var(--sp-4);
+  box-shadow: var(--edge);
 }
 .card.hl {
   border-color: var(--hair2);
+  box-shadow: var(--sh-2), var(--edge);
 }
 
 .kpi .v {
   font-family: var(--font-plex-mono), 'IBM Plex Mono', monospace;
-  font-size: 26px;
+  font-size: 27px;
   font-weight: 500;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   margin: var(--sp-1) 0;
+}
+/* a hairline of brand lime on KPI plates — the "instrument read-out" cue */
+.kpi {
+  position: relative;
+  overflow: hidden;
+}
+.kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--lime), transparent 58%);
+  opacity: 0.55;
 }
 
 /* two-column key/value list: <dl class="kv"><dt/><dd/>…</dl> */
@@ -629,6 +829,14 @@ table.t {
   padding: 10px 12px;
   border-bottom: 1px solid var(--hair);
 }
+.t tbody tr {
+  transition: background-color var(--dur) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .t tbody tr:hover {
+    background: rgba(255, 255, 255, 0.025);
+  }
+}
 .t tr:last-child td {
   border-bottom: 0;
 }
@@ -679,15 +887,17 @@ table.t {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   padding: 3px 10px;
   border-radius: 999px;
+  border: 1px solid transparent;
   white-space: nowrap;
 }
 .pill i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   display: inline-block;
@@ -696,32 +906,37 @@ table.t {
 .p-PAID,
 .p-SUCCESS {
   color: var(--ok);
-  background: rgba(62, 207, 142, 0.12);
+  background: rgba(62, 207, 142, 0.1);
+  border-color: rgba(62, 207, 142, 0.26);
 }
 .p-OCCUPIED,
 .p-DUE,
 .p-CHARGING {
   color: var(--occ);
-  background: rgba(232, 161, 60, 0.12);
+  background: rgba(232, 161, 60, 0.1);
+  border-color: rgba(232, 161, 60, 0.26);
 }
 .p-RESERVED,
 .p-PREPARING,
 .p-SUSPENDED,
 .p-BOOKED {
   color: var(--rsv);
-  background: rgba(123, 140, 255, 0.12);
+  background: rgba(123, 140, 255, 0.1);
+  border-color: rgba(123, 140, 255, 0.26);
 }
 .p-FAULTED,
 .p-FAILED {
   color: var(--bad);
-  background: rgba(229, 72, 77, 0.12);
+  background: rgba(242, 102, 107, 0.1);
+  border-color: rgba(242, 102, 107, 0.26);
 }
 .p-OFFLINE,
 .p-UNAVAILABLE,
 .p-EXPIRED,
 .p-CANCELLED {
   color: var(--tx2);
-  background: rgba(92, 102, 112, 0.16);
+  background: rgba(92, 102, 112, 0.14);
+  border-color: rgba(92, 102, 112, 0.3);
 }
 
 /* connector tiles */
@@ -730,10 +945,16 @@ table.t {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: var(--sp-2);
 }
+/* Station-wide grid (dashboard): auto-fit so four connectors stretch across the row
+   instead of huddling in the left corner of a ten-track auto-fill grid. */
+.tiles.wide {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--sp-3);
+}
 .tile {
   border: 1px solid var(--hair);
-  border-radius: var(--r-s);
-  padding: 10px;
+  border-radius: var(--r-m);
+  padding: 10px 11px;
   background: var(--s2);
   min-height: 86px;
   display: flex;
@@ -741,7 +962,22 @@ table.t {
   gap: 4px;
   transition:
     border-color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out),
     transform var(--dur) var(--ease-out);
+}
+.tile[data-status='AVAILABLE'] {
+  border-left: 2px solid var(--ok);
+}
+.tile[data-status='CHARGING'],
+.tile[data-status='OCCUPIED'] {
+  border-left: 2px solid var(--occ);
+}
+.tile[data-status='RESERVED'],
+.tile[data-status='PREPARING'] {
+  border-left: 2px solid var(--rsv);
+}
+.tile[data-status='FAULTED'] {
+  border-left: 2px solid var(--bad);
 }
 .tile.clickable {
   cursor: pointer;
@@ -787,6 +1023,34 @@ table.t {
   padding: var(--sp-8) 0 var(--sp-7);
   border-bottom: 1px solid var(--hair);
 }
+/* the landing hero only: copy left, receipt object right (marketing pages keep the
+   single-column .hero above) */
+.hero-split {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 0.9fr);
+  align-items: center;
+  gap: var(--sp-7);
+  padding: var(--sp-8) 0 var(--sp-8);
+}
+/* faint engineering grid behind the receipt side only — the "grid current" motif */
+.hero-split::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(62% 92% at 76% 46%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(62% 92% at 76% 46%, #000 0%, transparent 72%);
+  pointer-events: none;
+}
+.hero-copy {
+  min-width: 0;
+}
 .hero p {
   color: var(--tx2);
   max-width: 640px;
@@ -794,6 +1058,101 @@ table.t {
 }
 .live-dot {
   color: var(--lime);
+}
+
+/* The hero's right-hand object: the brand line "every claim carries a receipt",
+   made literal — a sample settlement slip drawn as a till receipt. */
+.hero-art {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: center;
+}
+.receipt {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 46%), var(--s1);
+  border: 1px solid var(--hair2);
+  border-radius: var(--r-l);
+  box-shadow: var(--sh-3), var(--edge);
+  font-family: var(--font-plex-mono), 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  color: var(--tx);
+}
+.receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.receipt-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-top: 1px dashed var(--hair2);
+  border-bottom: 1px dashed var(--hair2);
+}
+.receipt-meta div {
+  display: grid;
+  gap: 3px;
+}
+.receipt-lines {
+  display: grid;
+  gap: 6px;
+  color: var(--tx2);
+}
+.receipt-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.receipt-lines div span:last-child {
+  color: var(--tx);
+}
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--hair2);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.receipt-total span:first-child {
+  font-family: var(--font-sans), 'IBM Plex Sans', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--tx2);
+  text-transform: uppercase;
+}
+.receipt-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  color: var(--tx3);
+}
+.receipt-code {
+  height: 16px;
+  opacity: 0.35;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--tx2) 0 2px,
+    transparent 2px 5px,
+    var(--tx2) 5px 6px,
+    transparent 6px 9px,
+    var(--tx2) 9px 12px,
+    transparent 12px 14px
+  );
+}
+
+@media (max-width: 980px) {
+  .hero-split {
+    grid-template-columns: 1fr;
+    gap: var(--sp-6);
+  }
 }
 
 /* index list — editorial link rows */
@@ -850,7 +1209,8 @@ table.t {
   border: 1px solid var(--hair);
   border-radius: var(--r-m);
   overflow: hidden;
-  background: var(--s1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 46%), var(--s1);
+  box-shadow: var(--edge);
 }
 .statband > div {
   padding: var(--sp-4);

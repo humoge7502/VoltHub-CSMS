@@ -387,6 +387,8 @@ def forecast(req: ForecastReq, x_internal: str | None = Header(default=None)):
         "feature_version": contract.FEATURE_VERSION,
         "stations": out,
         "rejected": len(fallback),
+        "degraded": bool((not loaded) or pt is None or len(fallback) > 0),
+        "fallback_reason": None if (loaded and pt is not None and not fallback) else (_MODEL.get("error") or ("no model artifact loaded" if pt is None else f"{len(fallback)} station(s) fell back")),
         "note": _MODEL["error"],
     }
 

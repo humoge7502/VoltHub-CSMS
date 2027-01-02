@@ -37,12 +37,30 @@ module.exports = function extended(store) {
     });
   // The challenge binds the origin the driver is actually on (EIP-4361 URI field), so a
   // signature harvested from a phishing origin is visibly a different message.
+  // AUD-24: the Origin header is caller-controlled. Reflect it only when it is on the
+  // deployment's allow-list (the same list CORS trusts); otherwise bind the canonical
+  // origin — an arbitrary header must never choose the URI the wallet displays.
   const originOf = (req) => {
-    const o = req.get('origin') || (process.env.WEB_ORIGIN || 'http://localhost:3000').split(',')[0];
+    const allowed = (process.env.WEB_ORIGIN || 'http://localhost:3000')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        try {
+          return new URL(s).origin;
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    const fallback = allowed[0] || 'http://localhost:3000';
+    const o = req.get('origin');
+    if (!o) return fallback;
     try {
-      return new URL(o).origin;
+      const origin = new URL(o).origin;
+      return allowed.includes(origin) ? origin : fallback;
     } catch {
-      return 'http://localhost:3000';
+      return fallback;
     }
   };
 
@@ -214,7 +232,9 @@ module.exports = function extended(store) {
       if (req.user.role === 'OPERATOR') {
         const cpId = Number(String(s.connector_ref).split(':')[0]);
         const stationId = store.cps.get(cpId)?.station_id;
-        if (stationId && !(req.user.stationScope || []).includes(stationId))
+        // AUD-14: fail closed on an unresolvable station (orphaned connector) — an
+        // operator must never act on a session whose station cannot be scoped.
+        if (!stationId || !(req.user.stationScope || []).includes(stationId))
           return res.status(403).json({ error: { code: 'OUT_OF_SCOPE', message: 'station not assigned' } });
       }
       try {
@@ -443,7 +463,32 @@ module.exports = function extended(store) {
       e.status = res.status === 422 ? 422 : 502;
       throw e;
     }
-    return res.json();
+    const data = await res.json();
+    // Typed envelope gate: advisory sidecar responses must carry advisory===true and
+    // finite numeric arrays where present; malformed envelopes fail closed (422).
+    if (!data || data.advisory !== true) {
+      const e = new Error(`ai ${path} response missing advisory:true`);
+      e.code = 'AI_INVALID_ENVELOPE';
+      e.status = 422;
+      throw e;
+    }
+    if (data.stations && typeof data.stations === 'object') {
+      for (const st of Object.values(data.stations)) {
+        for (const k of ['hours', 'lower', 'upper']) {
+          if (Array.isArray(st && st[k])) {
+            for (const v of st[k]) {
+              if (typeof v !== 'number' || !Number.isFinite(v)) {
+                const e = new Error(`ai ${path} non-finite ${k} value`);
+                e.code = 'AI_INVALID_ENVELOPE';
+                e.status = 422;
+                throw e;
+              }
+            }
+          }
+        }
+      }
+    }
+    return data;
   }
   async function aiPost(path, body) {
     return aiCall(path, { method: 'POST', body: JSON.stringify(body) });
@@ -459,8 +504,8 @@ module.exports = function extended(store) {
     return true;
   }
   function aiDown(res, e, path) {
-    if (e && e.code === 'AI_INVALID_INPUT') {
-      return res.status(422).json({ error: { code: 'AI_INVALID_INPUT', message: e.message } });
+    if (e && (e.code === 'AI_INVALID_INPUT' || e.code === 'AI_INVALID_ENVELOPE')) {
+      return res.status(422).json({ error: { code: e.code, message: e.message } });
     }
     if (e && e.code === 'AI_UPSTREAM') {
       return res.status(502).json({ error: { code: 'AI_UNAVAILABLE', message: `AI sidecar answered ${e.message}` } });

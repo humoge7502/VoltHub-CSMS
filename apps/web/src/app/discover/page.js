@@ -144,7 +144,7 @@ export default function Discover() {
               </p>
               <div className="tiles" style={{ marginTop: 'var(--sp-3)' }}>
                 {cur.connectors.map((c) => (
-                  <div key={c.connector_ref} className="tile">
+                  <div key={c.connector_ref} className="tile" data-status={c.status}>
                     <div className="num">{c.standard_code}</div>
                     <div className="num micro">{c.max_power_kw} kW</div>
                     <Pill s={c.status} />

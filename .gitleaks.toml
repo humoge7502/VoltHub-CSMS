@@ -1,0 +1,19 @@
+# Gitleaks config — VoltHub
+#
+# The only allow-listed literal is the RFC 6455 §1.3 sample Sec-WebSocket-Key
+# (`dGhlIHNhbXBsZSBub25jZQ==`, base64 of "the sample nonce") used by the AUD-07
+# raw-socket test in apps/api/test/gateway-close.js. It is a public protocol
+# constant, not a credential. The allowlist targets the exact literal — not the
+# path — so a real secret added to the same test file still reports.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "RFC 6455 sample Sec-WebSocket-Key fixture used by the AUD-07 gateway test"
+regexTarget = "match"
+regexes = [
+  '''dGhlIHNhbXBsZSBub25jZQ==''',
+]

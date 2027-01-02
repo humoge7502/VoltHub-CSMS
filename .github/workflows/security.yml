@@ -13,7 +13,7 @@
 # NOTE ON PINNING: actions are pinned to major tags for readability. For full
 # OpenSSF Scorecard credit (pinned-dependencies check), resolve each major tag
 # to a full commit SHA once and pin to that — e.g.
-#   actions/checkout@v4 -> actions/checkout@<40-char-sha>
+#   actions/checkout@v7 -> actions/checkout@<40-char-sha>
 
 name: security
 
@@ -39,7 +39,7 @@ jobs:
       actions: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
@@ -63,7 +63,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Full history on PRs so newly-added leaks are caught even when the
           # offending commit is several commits back (gitleaks does its own diffing)
@@ -73,6 +73,9 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repo config allowlists the RFC 6455 sample Sec-WebSocket-Key literal
+          # used by the AUD-07 raw-socket test (exact literal only, not the path).
+          GITLEAKS_CONFIG: .gitleaks.toml
 
   supply-chain:
     name: Trivy (vuln + misconfig)
@@ -82,7 +85,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Trivy filesystem scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (pinned to commit per Scorecard pinned-dependencies)

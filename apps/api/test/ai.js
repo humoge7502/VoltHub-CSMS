@@ -107,7 +107,7 @@ async function main() {
   });
   const opLogin = await api('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+    body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
   });
   const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
 
@@ -309,6 +309,23 @@ async function main() {
       delete process.env.NODE_ENV;
       if (origToken === undefined) delete process.env.AI_TOKEN;
       else process.env.AI_TOKEN = origToken;
+    }
+  });
+
+  await t('TEST-AI-12: malformed advisory envelope fails closed with 422 AI_INVALID_ENVELOPE', async () => {
+    const bad = http.createServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ advisory: false, stations: { 1: { hours: ['NaN'] } } }));
+    });
+    await new Promise((r) => bad.listen(0, '127.0.0.1', r));
+    process.env.AI_URL = `http://127.0.0.1:${bad.address().port}`;
+    try {
+      const r = await api(`/ai/forecast?stationId=${stId}`, { headers: OH });
+      assert.equal(r.status, 422, `malformed envelope must be 422, got ${r.status}`);
+      assert.equal(r.j.error.code, 'AI_INVALID_ENVELOPE');
+    } finally {
+      process.env.AI_URL = `http://127.0.0.1:${stubPort}`;
+      bad.close();
     }
   });
 

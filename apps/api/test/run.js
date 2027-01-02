@@ -173,6 +173,24 @@ async function main() {
       .catch((e) => e.code);
     assert.equal(r, 'TICK_REJECTED'); // terminal session rejects ticks
   });
+  await t('AUD-16: a stop register below the measured peak cannot discard energy', async () => {
+    const [cp, no] = global.__c.connector_ref.split(':').map(Number);
+    const st = await api('/sessions/start', {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({ cpId: cp, connectorNo: no, planId: 2 }),
+    });
+    assert.equal(st.status, 201, JSON.stringify(st.j));
+    const sid = st.j.session.session_id;
+    await store.recordTick(sid, 1, new Date().toISOString(), 12.5, 30, null, null);
+    await store.stopSession(sid, 'REMOTE_STOP', 5); // charger claims less than it metered
+    const done = store.sessions.get(sid);
+    assert.equal(done.state, 'COMPLETED');
+    assert.ok(
+      done.end_meter_kwh >= 12.5,
+      `end register ${done.end_meter_kwh} must not fall below the recorded peak (12.5)`
+    );
+  });
   await t('TELEM-01: non-finite meter register refused, NaN channels nulled', async () => {
     const [cp, no] = global.__c.connector_ref.split(':').map(Number);
     const st = await api('/sessions/start', {
@@ -235,6 +253,32 @@ async function main() {
     // Owner can still pay (state unchanged here — already PAID above; expect 409 not 403).
     const owner = await api(`/invoices/${inv.invoice_id}/pay`, { method: 'POST', headers: H() });
     assert.equal(owner.status, 409);
+  });
+  await t('AUD-13: staff cannot settle a driver invoice from their own wallet', async () => {
+    const [cp, no] = global.__c.connector_ref.split(':').map(Number);
+    const st = await api('/sessions/start', {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({ cpId: cp, connectorNo: no, planId: 2 }),
+    });
+    assert.equal(st.status, 201, JSON.stringify(st.j));
+    const sid = st.j.session.session_id;
+    await store.recordTick(sid, 1, new Date().toISOString(), 4.0, 20, null, null);
+    await api(`/sessions/${sid}/remote-stop`, { method: 'POST', headers: H() });
+    const b = await api(`/sessions/${sid}/bill`, { method: 'POST', headers: H() });
+    assert.equal(b.status, 201, JSON.stringify(b.j));
+    const invId = b.j.invoice.invoice_id;
+    const adm = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'admin@volthub.in', password: ADMIN_PASSWORD }),
+    });
+    const AH = { Authorization: `Bearer ${adm.j.accessToken}` };
+    const staffPay = await api(`/invoices/${invId}/pay`, { method: 'POST', headers: AH });
+    assert.equal(staffPay.status, 403, `staff payment must be refused, got ${staffPay.status}`);
+    assert.equal(staffPay.j.error.code, 'PAYER_NOT_OWNER');
+    await api('/me/wallet/topup', { method: 'POST', headers: H(), body: JSON.stringify({ amount: 2000 }) });
+    const ownerPay = await api(`/invoices/${invId}/pay`, { method: 'POST', headers: H() });
+    assert.equal(ownerPay.status, 201, JSON.stringify(ownerPay.j));
   });
   await t('RBAC: driver cannot list audit log', async () => {
     const r = await api('/admin/audit-logs', { headers: H() });
@@ -390,9 +434,11 @@ async function main() {
       }),
     });
     assert.equal(op.status, 201);
+    // AUD-10: no shared default — an omitted password mints a unique one-time secret.
+    assert.ok(op.j.temporary_password && op.j.temporary_password.length >= 12, 'one-time temporary password required');
     const opLogin = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+      body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
     });
     const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
     const okScope = await api(`/stations/${stId}/analytics`, { headers: OH });
@@ -403,6 +449,23 @@ async function main() {
       assert.equal(denied.status, 403, "operator must not read another station's revenue");
       assert.equal(denied.j.error.code, 'OUT_OF_SCOPE');
     }
+    // AUD-14: an operator cannot act on a session whose station cannot be resolved
+    // (orphaned connector). The old guard skipped the scope check when it was undefined.
+    const ghost = {
+      session_id: 999001,
+      user_id: 0,
+      connector_ref: '999999:1',
+      state: 'CHARGING',
+    };
+    store.sessions.set(ghost.session_id, ghost);
+    const orphan = await api(`/sessions/${ghost.session_id}/state`, {
+      method: 'PATCH',
+      headers: OH,
+      body: JSON.stringify({ to: 'SUSPENDED', reason: 'probe' }),
+    });
+    store.sessions.delete(ghost.session_id);
+    assert.equal(orphan.status, 403, `orphaned session must be OUT_OF_SCOPE, got ${orphan.status}`);
+    assert.equal(orphan.j.error.code, 'OUT_OF_SCOPE');
   });
   // ---- BUG-031..037 regression block (fresh-eyes audit round) ----
   await t('BUG-031: operator cancel is station-scoped', async () => {
@@ -426,7 +489,7 @@ async function main() {
     assert.equal(op.status, 201);
     const opLogin = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+      body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
     });
     const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
     // Driver reserves on a station the operator is NOT assigned to -> cancel must 403.
@@ -504,7 +567,7 @@ async function main() {
     });
     const opLogin = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+      body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
     });
     const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
     const other = stations.j.stations.find((s) => s.station_id !== stId);
@@ -1101,7 +1164,7 @@ async function main() {
     assert.equal(op.status, 201);
     const opLogin = await api('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email: op.j.user.email, password: 'Temp@1234' }),
+      body: JSON.stringify({ email: op.j.user.email, password: op.j.temporary_password }),
     });
     const OH = { Authorization: `Bearer ${opLogin.j.accessToken}` };
     const other = stations.j.stations.find((s) => s.station_id !== stId);
@@ -1164,6 +1227,16 @@ async function main() {
       422,
       'unknown plan must 422 before the session exists'
     );
+    // AUD-09: a superseded tariff version is not billable even when its id exists.
+    const oldPlan = [...store.plans.values()].find((p) => p.active_to);
+    assert.ok(oldPlan, 'seed must keep a superseded plan for this probe');
+    const historical = await api('/sessions/start', {
+      method: 'POST',
+      headers: H(),
+      body: JSON.stringify({ planId: oldPlan.plan_id, cpId: anyCp.cp_id, connectorNo: 1 }),
+    });
+    assert.equal(historical.status, 422, `superseded plan must 422, got ${historical.status}`);
+    assert.equal(historical.j.error.code, 'INACTIVE_PLAN');
 
     // B-19: refresh for a removed user is a 401, never a 500 TypeError.
     const gone = await api('/auth/register', {

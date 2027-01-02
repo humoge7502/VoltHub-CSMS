@@ -50,7 +50,11 @@ Object.assign(spec.paths, {
   },
   '/auth/refresh': { post: P('Rotate refresh (httpOnly cookie or body; family revocation on reuse)') },
   '/auth/logout': { post: P('Revoke the refresh family + clear the cookie (cookie or body)') },
-  '/me': { get: P('Profile + wallet') },
+  '/me': {
+    get: P('Profile + wallet'),
+    delete: P('Erase (anonymise) the caller account — requires body.password (DPDP/GDPR erasure)'),
+  },
+  '/me/export': { get: P('Machine-readable export of the caller data (DPDP/GDPR portability)') },
   '/me/wallet/topup': { post: P('Prepaid top-up (append-only ledger)') },
   // ---- ADR-0016: signed wallet rail (EIP-191 authorisation, ledger settlement) ----
   '/me/wallet': { get: P('Wallet: balance, active wallet links, recent intents, ledger tail + rail parameters') },
@@ -202,6 +206,63 @@ Object.assign(spec.paths, {
   },
   '/carbon/summary': {
     get: P('Site/portfolio carbon summary over a window (?siteId=&from=&to=, operator+)'),
+  },
+  // ---- Enterprise tenancy, RBAC, API keys, webhooks, billing, ROI, analytics ----
+  '/organisations': {
+    get: P('Current organisation, caller role and effective permissions (X-API-Key or bearer)'),
+    post: P('Create organisation (admin); owner becomes OWNER member'),
+  },
+  '/organisations/{id}': { get: P('Organisation detail; cross-organisation access returns 404') },
+  '/sites': {
+    get: P('List sites for the caller organisation'),
+    post: P('Create site with hard site power cap (kW)'),
+  },
+  '/sites/{id}': { get: P('Site detail; cross-organisation access returns 404') },
+  '/invitations': {
+    get: P('List organisation invitations'),
+    post: P('Create invitation (hashed token, role)'),
+  },
+  '/rbac/matrix': { get: P('Permission matrix: permissions × roles') },
+  '/rbac/me': { get: P('Caller effective enterprise role and permissions') },
+  '/api-keys': {
+    get: P('List API keys (hash never returned, prefix shown)'),
+    post: P('Create API key (sha256 hash at rest, prefix shown, raw key returned once)'),
+  },
+  '/api-keys/{id}': { delete: P('Revoke an API key') },
+  '/service-accounts': {
+    get: P('List service accounts (secret hash never returned)'),
+    post: P('Create service account credential'),
+  },
+  '/subscriptions': {
+    get: P('Organisation subscription plan and limits'),
+    post: P('Update subscription plan/status'),
+  },
+  '/usage': {
+    get: P('Usage metering events for the organisation'),
+    post: P('Record usage metric event'),
+  },
+  '/billing/invoices': {
+    get: P('Organisation billing invoices'),
+    post: P('Create billing invoice record'),
+  },
+  '/webhooks': {
+    get: P('List webhooks and recent signed event log'),
+    post: P('Register webhook (HMAC-SHA256 signing secret)'),
+  },
+  '/webhooks/{id}/test': { post: P('Emit signed test event to a webhook (HMAC-SHA256)') },
+  '/integrations': {
+    get: P('List integration registry entries for the organisation'),
+    post: P('Register integration (tariff/utility/meter/BMS/FMS)'),
+  },
+  '/exports': {
+    get: P('List data export jobs'),
+    post: P('Create export job (audit:export permission)'),
+  },
+  '/roi': { post: P('ROI calculation with transparent assumptions and no double-counting') },
+  '/analytics/product': { get: P('Product analytics with explicit demo/test/production separation') },
+  '/optimise/what-if': { post: P('Optimise what-if simulation clamped to site power cap') },
+  '/optimise/override': {
+    post: P('Manual optimise override, validated against site power cap with deterministic explanation'),
   },
 });
 module.exports = spec;

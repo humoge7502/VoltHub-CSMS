@@ -1,0 +1,155 @@
+{
+  "contract": "docs/design/DESIGN-DIRECTION.md",
+  "targetViewports": ["1440x900", "390x844"],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Measured in Chromium via Playwright at 1440x900: first Tab lands on the skip link with a 2px outline; token contrast measured (tx 15.5:1, tx2 8.5:1, tx3 6.1:1 on --s1; bad 5.7:1 on --s2; carbon on cream 18.0:1); reduced-motion collapses .rise and the marquee; one h1 per page; inputs labelled and buttons named (smoke suite)."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Measured: scrollWidth − clientWidth = 0 at 1440x900, 390x844 and 1280x800 on / and /dashboard; the topbar collapses to the drawer at ≤1120px; the console sheet stays inside the viewport at 1121px (clamped max-width, centred on its trigger)."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "Blocked /api/v1 for 8s: the dashboard paints its aria-busy skeleton (1 busy regions, no data yet). Artifact evidence/state-loading.png."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "Discover search \"zzzz-no-such-station\" → the EmptyState card (\"No stations match\") with a next action. Artifact evidence/state-empty.png."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "Blocked /api/v1 (route.abort) and loaded /discover: the error line \"API unreachable — start it: npm run dev:api\" renders with role=alert. Artifact evidence/state-error.png."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "Telemetry loaded, then /api/v1 blocked: the last good charts stay and the StaleChip (\"reconnecting — showing last good data\") appears. Artifact evidence/state-partial.png."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "Signed-out /invoices renders the AuthGate card (\"LOGIN REQUIRED · This view needs a signed-in account.\") with a Go to login action. Artifact evidence/state-permission.png."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "Profile form submitted (\"EV added.\" status line, role=status, the new vehicle appears in the list). Artifact evidence/state-success.png."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "evidence/home-1440x900.png",
+      "observation": "Landing hero renders at 1440x900: h1 count 1, topbar 58px tall, wrap 1280px, horizontal overflow 0px, body font \"IBM Plex Sans\". Screenshot shows the single-row header, the display headline and the sample settlement receipt."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "evidence/dashboard-1440x900.png",
+      "observation": "Operator health grid at 1440x900: station picker + 4 KPI plates + connector tiles, horizontal overflow 0px. Screenshot shows the KPI row and the connector grid (wide tiles with a status edge) at this width."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "evidence/home-390x844.png",
+      "observation": "Landing hero renders at 390x844: h1 count 1, topbar 58px tall, wrap 390px, horizontal overflow 0px, body font \"IBM Plex Sans\". Screenshot shows the compact mobile bar (search + MENU), the display headline and the sample settlement receipt."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "evidence/dashboard-390x844.png",
+      "observation": "Operator health grid at 390x844: station picker + 4 KPI plates + connector tiles, horizontal overflow 0px. Screenshot shows the KPI row and the connector grid (wide tiles with a status edge) at this width."
+    }
+  ],
+  "measurements": {
+    "checks": [
+      {
+        "name": "home no horizontal overflow @1440x900",
+        "ok": true,
+        "detail": "0px"
+      },
+      {
+        "name": "home exactly one h1 @1440x900",
+        "ok": true,
+        "detail": "1"
+      },
+      {
+        "name": "dashboard no horizontal overflow @1440x900",
+        "ok": true,
+        "detail": "0px"
+      },
+      {
+        "name": "home no horizontal overflow @390x844",
+        "ok": true,
+        "detail": "0px"
+      },
+      {
+        "name": "home exactly one h1 @390x844",
+        "ok": true,
+        "detail": "1"
+      },
+      {
+        "name": "dashboard no horizontal overflow @390x844",
+        "ok": true,
+        "detail": "0px"
+      },
+      {
+        "name": "keyboard: first Tab lands on the skip link with a visible focus ring",
+        "ok": true,
+        "detail": "{\"tag\":\"A\",\"text\":\"Skip to content\",\"outlineStyle\":\"solid\",\"outlineWidth\":\"2px\"}"
+      },
+      {
+        "name": "contrast: body copy tokens meet AA on their surfaces",
+        "ok": true,
+        "detail": "{\"tx_on_s1\":15.48,\"tx2_on_s1\":8.49,\"tx3_on_s1\":6.06,\"bad_on_s2\":5.74,\"carbon_on_cream\":18.05}"
+      },
+      {
+        "name": "reduced motion: entrance animations collapse",
+        "ok": true,
+        "detail": "{\"riseAnim\":\"none\",\"marqueeAnim\":\"none\"}"
+      },
+      {
+        "name": "contrast-measurements",
+        "ok": true,
+        "detail": "{\"tx_on_s1\":15.48,\"tx2_on_s1\":8.49,\"tx3_on_s1\":6.06,\"bad_on_s2\":5.74,\"carbon_on_cream\":18.05}"
+      },
+      {
+        "name": "motion-measurements",
+        "ok": true,
+        "detail": "{\"riseAnim\":\"none\",\"marqueeAnim\":\"none\"}"
+      },
+      {
+        "name": "focus-measurements",
+        "ok": true,
+        "detail": "{\"tag\":\"A\",\"text\":\"Skip to content\",\"outlineStyle\":\"solid\",\"outlineWidth\":\"2px\"}"
+      },
+      {
+        "name": "state: loading skeleton visible while API is throttled",
+        "ok": true,
+        "detail": "1"
+      },
+      {
+        "name": "state: empty search shows EmptyState",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "state: error state names the failure and the fix",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "state: partial keeps data + shows stale chip",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "state: permission boundary drawn by AuthGate",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "state: success confirmation after a real mutation",
+        "ok": true,
+        "detail": ""
+      }
+    ],
+    "contrast": "{\"tx_on_s1\":15.48,\"tx2_on_s1\":8.49,\"tx3_on_s1\":6.06,\"bad_on_s2\":5.74,\"carbon_on_cream\":18.05}"
+  }
+}

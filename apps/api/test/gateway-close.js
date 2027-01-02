@@ -710,7 +710,25 @@ async function main() {
 
     ws6.close();
     await sleep(250);
-    console.log('\nOCPP gateway-close tests: 12 passed');
+    // AUD-07: a malformed percent-escape in the OCPP upgrade path closes that one
+    // socket — it must not crash the API process (the old handler threw URIError).
+    await new Promise((resolve) => {
+      const sock = require('node:net').connect(4109, '127.0.0.1', () => {
+        sock.write(
+          'GET /ocpp/%E0%A4%A HTTP/1.1\r\nHost: localhost:4109\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'
+        );
+      });
+      sock.on('close', resolve);
+      sock.on('error', resolve);
+      setTimeout(() => {
+        sock.destroy();
+        resolve();
+      }, 500);
+    });
+    const stillUp = await api('/health');
+    assert.equal(stillUp.status, 200, 'API must survive a malformed OCPP upgrade URI');
+    console.log('  close 13 - malformed OCPP upgrade URI is contained (process stays up)');
+    console.log('\nOCPP gateway-close tests: 13 passed');
   } finally {
     // The watchdog stays armed until the very end: a failed assertion leaves its WS
     // client open, and server.close() then waits forever for that socket — the exact

@@ -261,7 +261,7 @@ CREATE OR REPLACE PACKAGE BODY charge_session_pkg AS
 
   PROCEDURE stop_session(p_session IN NUMBER, p_reason IN VARCHAR2 DEFAULT 'REMOTE_STOP',
     p_meter_stop IN NUMBER DEFAULT NULL) IS
-    v_end NUMBER; v_state VARCHAR2(16); v_ref VARCHAR2(72); v_start NUMBER;
+    v_end NUMBER; v_state VARCHAR2(16); v_ref VARCHAR2(72); v_start NUMBER; v_peak NUMBER;
   BEGIN
     SELECT state, connector_ref, NVL(start_meter_kwh,0) INTO v_state, v_ref, v_start
       FROM charging_session WHERE session_id = p_session FOR UPDATE;
@@ -271,7 +271,10 @@ CREATE OR REPLACE PACKAGE BODY charge_session_pkg AS
       IF p_meter_stop + 0.001 < v_start THEN
         RAISE_APPLICATION_ERROR(-20602, 'METER_REGRESSION: stop meter is below start meter');
       END IF;
-      v_end := p_meter_stop;
+      -- AUD-16 (carried into V012 — this body replaces V011's wholesale): never let a
+      -- low meterStop discard energy already recorded; take the greater register.
+      SELECT NVL(MAX(meter_kwh), v_start) INTO v_peak FROM meter_reading WHERE session_id = p_session;
+      v_end := GREATEST(p_meter_stop, v_peak);
     ELSE
       SELECT NVL(MAX(meter_kwh), v_start) INTO v_end FROM meter_reading WHERE session_id = p_session;
     END IF;

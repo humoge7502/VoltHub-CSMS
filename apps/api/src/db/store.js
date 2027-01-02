@@ -471,6 +471,80 @@ function createStore() {
     s.auditLog(actor, 'APP_USER', u.user_id, 'UPDATE', prev, status);
     return { user: u, prev };
   };
+  // AUD-22 (DPDP §12–13 / GDPR Art. 15 & 17): data-subject export and erasure.
+  // Export is a pure read over the hydrated store, so it behaves identically on the
+  // local and Oracle-backed profiles without a new durable table. Erasure anonymises
+  // the account in place: financial records (ledger, sessions, invoices, payments)
+  // stay under user_id for statutory retention, while every direct identifier is
+  // destroyed and every session is revoked. Accounts are never DELETEd (the app
+  // role has no DELETE grant).
+  s.exportUser = (uid) => {
+    const id = Number(uid);
+    const u = s.users.get(id);
+    if (!u) throw err('NOT_FOUND', 'user', 404);
+    const sessions = [...s.sessions.values()].filter((x) => x.user_id === id);
+    const sessionIds = new Set(sessions.map((x) => x.session_id));
+    const invoices = [...s.invoices.values()].filter((i) => sessionIds.has(i.session_id));
+    const invoiceIds = new Set(invoices.map((i) => i.invoice_id));
+    const { password_hash: _ph, ...profile } = u;
+    return {
+      format_version: '1',
+      exported_at: new Date().toISOString(),
+      user: profile,
+      wallet: s.wallets.get(id) || null,
+      ledger: s.ledgers.filter((l) => l.user_id === id),
+      wallet_links: [...s.walletLinks.values()].filter((l) => l.user_id === id),
+      vehicles: [...s.vehicles.values()].filter((v) => v.user_id === id),
+      reservations: [...s.reservations.values()].filter((r) => r.user_id === id),
+      sessions,
+      invoices,
+      invoice_lines: s.lines.filter((l) => invoiceIds.has(l.invoice_id)),
+      payments: [...s.payments.values()].filter((p) => invoiceIds.has(p.invoice_id)),
+      reviews: [...s.reviews.values()].filter((r) => r.user_id === id),
+      notifications: s.notifs.filter((n) => n.user_id === id),
+    };
+  };
+  s.deleteUser = async (uid) => {
+    const id = Number(uid);
+    const u = s.users.get(id);
+    if (!u) throw err('NOT_FOUND', 'user', 404);
+    if (String(u.email).startsWith('deleted+')) throw err('ALREADY_DELETED', 'account is already erased', 409);
+    const prev = u.status;
+    // Destroy direct identifiers; keep the surrogate id, which is all the retained
+    // financial records reference. status stays SUSPENDED (the Oracle CHECK accepts
+    // ACTIVE|SUSPENDED only) and the erased email marks the row as closed.
+    u.email = `deleted+${id}@invalid.local`;
+    u.full_name = 'Deleted account';
+    u.phone = null;
+    u.password_hash = hashPassword(crypto.randomBytes(24).toString('hex')); // unverifiable
+    u.status = 'SUSPENDED';
+    const nowIso = new Date().toISOString();
+    for (const t of s.refresh.values()) if (t.user_id === id && !t.revoked_at) t.revoked_at = nowIso;
+    for (const [k, l] of s.walletLinks) if (l.user_id === id) s.walletLinks.delete(k);
+    // Non-financial personal data goes with the identifiers: reviews (free text),
+    // notifications (payloads), vehicles (nickname/make/model) and pending wallet
+    // challenges/intents. Operational rows whose only personal datum is the surrogate
+    // user_id (sessions, reservations, invoices, payments, ledger) stay and are named in
+    // `retained` below; the audit trail keeps the account history (declared as retained).
+    for (const [rid, rv] of s.reviews) if (rv.user_id === id) s.reviews.delete(rid);
+    s.notifs = s.notifs.filter((n) => n.user_id !== id);
+    for (const [vid, v] of [...s.vehicles]) {
+      if (v.user_id === id) {
+        s.vehicles.delete(vid);
+        for (const sess of s.sessions.values()) if (sess.vehicle_id === vid) sess.vehicle_id = null;
+      }
+    }
+    for (const [k, c] of s.walletChallenges) if (c.user_id === id) s.walletChallenges.delete(k);
+    for (const [k, i] of s.walletIntents) if (i.user_id === id) s.walletIntents.delete(k);
+    s.auditLog(id, 'APP_USER', id, 'ERASE', prev, 'ERASED');
+    return {
+      deleted: true,
+      user_id: id,
+      retained: ['wallet_ledger', 'sessions', 'reservations', 'invoices', 'payments', 'audit_log'],
+      retained_reason:
+        'statutory financial-record and audit retention — direct identifiers destroyed; retained rows reference the surrogate user_id only (audit_log keeps the account history for the legal-obligation period)',
+    };
+  };
   // Tariff versions are the money-path definition. The route used to mutate the
   // maps directly, which meant a new version existed only in the local cache (and
   // vanished on restart) while Oracle — the claimed durable engine — never saw it.
@@ -1147,7 +1221,10 @@ function createStore() {
       : s.readings.filter((r) => r.session_id === Number(sid)).reduce((m, r) => Math.max(m, r.meter_kwh), 0);
     const explicit = Number(endMeterKwh);
     const hasExplicit = Number.isFinite(explicit) && explicit >= 0;
-    const end = hasExplicit ? explicit : peak;
+    // AUD-16: the charger's meterStop is authoritative only upward — a stop register
+    // below energy already recorded would silently discard measured kWh (and bill for
+    // less than the meter saw). Clamp to the session peak.
+    const end = hasExplicit ? Math.max(explicit, peak) : peak;
     const start = Number(sess.start_meter_kwh || 0);
     if (end + 0.001 < start) {
       const e = new Error('METER_REGRESSION: stop meter is below start meter');

@@ -42,3 +42,21 @@ services:
   web:
     environment:
       NODE_ENV: production
+
+  grafana:
+    environment:
+      # AUD-02/U-06: the observability profile in production must not run on the
+      # demo password or the image default. Compose interpolates profile-gated
+      # services even when the profile is off, so a `:?` here would abort the
+      # documented prod command for everyone not running Grafana; the entrypoint
+      # guard below refuses to start the container when the variable is empty.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then
+          echo "GRAFANA_ADMIN_PASSWORD is required for the observability profile" >&2
+          exit 1
+        fi
+        exec /run.sh

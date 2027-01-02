@@ -92,9 +92,9 @@ export default function Dashboard() {
     <div className="wrap">
       <Toasts />
       <PageHead
-        eyebrow="OPERATOR · STATION-SCOPED · REFRESHES EVERY 15 s"
+        eyebrow="OPERATOR · STATION VIEW · REFRESHES EVERY 15 s"
         title="Health grid"
-        lede="Revenue, energy, connector state and faults for one station. Select it here or deep-link with ?station=."
+        lede="Revenue, energy, connector state and faults for one station. Pick a station below — the choice stays in the URL, so a refresh or a shared link reopens the same view."
       />
       <StationPicker id="station-pick" stations={st} value={sel} onChange={pick} />
       {stale && (
@@ -124,9 +124,9 @@ export default function Dashboard() {
           <h2>Connector grid</h2>
           <p>Live state per connector — occupancy changes flow through the OCPP gateway in real time.</p>
         </div>
-        <div className="tiles">
+        <div className="tiles wide">
           {live.map((c) => (
-            <div key={c.connector_ref} className="tile">
+            <div key={c.connector_ref} className="tile" data-status={c.status}>
               <div className="num">{c.connector_ref}</div>
               <div className="num micro">
                 {c.standard_code} {c.max_power_kw}kW
@@ -193,7 +193,7 @@ export default function Dashboard() {
             <div className="sec-h" style={{ marginBottom: 'var(--sp-3)' }}>
               <h2 style={{ fontSize: '1rem' }}>Load strip</h2>
             </div>
-            <Line pts={strip} h={110} stroke="#6E96B8" id="dash" />
+            <Line pts={strip} h={120} w={340} stroke="#6E96B8" id="dash" />
             <a className="micro link" href="/telemetry">
               full telemetry →
             </a>
