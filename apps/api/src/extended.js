@@ -463,7 +463,32 @@ module.exports = function extended(store) {
       e.status = res.status === 422 ? 422 : 502;
       throw e;
     }
-    return res.json();
+    const data = await res.json();
+    // Typed envelope gate: advisory sidecar responses must carry advisory===true and
+    // finite numeric arrays where present; malformed envelopes fail closed (422).
+    if (!data || data.advisory !== true) {
+      const e = new Error(`ai ${path} response missing advisory:true`);
+      e.code = 'AI_INVALID_ENVELOPE';
+      e.status = 422;
+      throw e;
+    }
+    if (data.stations && typeof data.stations === 'object') {
+      for (const st of Object.values(data.stations)) {
+        for (const k of ['hours', 'lower', 'upper']) {
+          if (Array.isArray(st && st[k])) {
+            for (const v of st[k]) {
+              if (typeof v !== 'number' || !Number.isFinite(v)) {
+                const e = new Error(`ai ${path} non-finite ${k} value`);
+                e.code = 'AI_INVALID_ENVELOPE';
+                e.status = 422;
+                throw e;
+              }
+            }
+          }
+        }
+      }
+    }
+    return data;
   }
   async function aiPost(path, body) {
     return aiCall(path, { method: 'POST', body: JSON.stringify(body) });
@@ -479,8 +504,8 @@ module.exports = function extended(store) {
     return true;
   }
   function aiDown(res, e, path) {
-    if (e && e.code === 'AI_INVALID_INPUT') {
-      return res.status(422).json({ error: { code: 'AI_INVALID_INPUT', message: e.message } });
+    if (e && (e.code === 'AI_INVALID_INPUT' || e.code === 'AI_INVALID_ENVELOPE')) {
+      return res.status(422).json({ error: { code: e.code, message: e.message } });
     }
     if (e && e.code === 'AI_UPSTREAM') {
       return res.status(502).json({ error: { code: 'AI_UNAVAILABLE', message: `AI sidecar answered ${e.message}` } });

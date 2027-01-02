@@ -312,6 +312,23 @@ async function main() {
     }
   });
 
+  await t('TEST-AI-12: malformed advisory envelope fails closed with 422 AI_INVALID_ENVELOPE', async () => {
+    const bad = http.createServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ advisory: false, stations: { 1: { hours: ['NaN'] } } }));
+    });
+    await new Promise((r) => bad.listen(0, '127.0.0.1', r));
+    process.env.AI_URL = `http://127.0.0.1:${bad.address().port}`;
+    try {
+      const r = await api(`/ai/forecast?stationId=${stId}`, { headers: OH });
+      assert.equal(r.status, 422, `malformed envelope must be 422, got ${r.status}`);
+      assert.equal(r.j.error.code, 'AI_INVALID_ENVELOPE');
+    } finally {
+      process.env.AI_URL = `http://127.0.0.1:${stubPort}`;
+      bad.close();
+    }
+  });
+
   console.log(`\nAI contract tests: ${pass} passed`);
   server.close();
   stub.close();

@@ -1852,6 +1852,24 @@ function wrapControl(local, pool) {
     return row;
   };
 
+  const origAuditLog = local.auditLog.bind(local);
+  local.auditLog = (actor, entity, id, action, oldV, newV) => {
+    const row = origAuditLog(actor, entity, id, action, oldV, newV);
+    if (action === 'OCPP201_SECURITY_EVENT') {
+      withConn(async (c) => {
+        await auditControl(c, {
+          actor,
+          entity: entity || 'CHARGE_POINT',
+          id,
+          action: 'OCPP201_SECURITY_EVENT',
+          oldV: oldV == null ? null : JSON.stringify(oldV),
+          newV: newV == null ? null : JSON.stringify(newV),
+        });
+      }).catch(mirrorFail('ocpp201 security audit'));
+    }
+    return row;
+  };
+
   return local;
 }
 
