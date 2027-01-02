@@ -68,40 +68,96 @@ const PROOF = [
   'control loop: 2.36% shortfall vs 42.6% baseline',
 ];
 
+// The brand line "every claim carries a receipt", made literal: a sample
+// settlement slip drawn as a till receipt. Figures are illustrative seed-demo
+// values and labelled as such — not a billing claim from any live account.
+function Receipt() {
+  return (
+    <figure className="hero-art rise d3">
+      <div className="receipt">
+        <div className="receipt-head">
+          <span className="micro">VOLTHUB · SETTLEMENT RECEIPT</span>
+          <span className="pill p-PAID">
+            <i aria-hidden="true" />
+            PAID
+          </span>
+        </div>
+        <div className="receipt-meta">
+          <div>
+            <span className="micro">SESSION</span>
+            <span>#4821 · CCS2</span>
+          </div>
+          <div>
+            <span className="micro">CHARGED</span>
+            <span>41.2 kWh · 38 min</span>
+          </div>
+        </div>
+        <div className="receipt-lines">
+          <div>
+            <span>Energy · 41.2 kWh × ₹18.50</span>
+            <span>₹762.20</span>
+          </div>
+          <div>
+            <span>Session fee</span>
+            <span>₹25.00</span>
+          </div>
+          <div>
+            <span>GST 18%</span>
+            <span>₹141.70</span>
+          </div>
+        </div>
+        <div className="receipt-total">
+          <span>Total</span>
+          <span>₹928.90</span>
+        </div>
+        <div className="receipt-code" aria-hidden="true" />
+        <div className="receipt-foot micro">
+          <span>ONE LEDGER APPEND</span>
+          <span>#10482</span>
+        </div>
+      </div>
+      <figcaption className="micro">SAMPLE RECEIPT · SEEDED DEMO DATA</figcaption>
+    </figure>
+  );
+}
+
 export default function Home() {
   return (
     <div className="wrap">
       {/* 01 — hero */}
-      <section className="hero">
-        <div className="micro rise d1" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <ShieldCheck size={14} aria-hidden="true" style={{ color: 'var(--lime)' }} /> EVERY CLAIM CARRIES A RECEIPT
+      <section className="hero hero-split">
+        <div className="hero-copy">
+          <div className="micro rise d1" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <ShieldCheck size={14} aria-hidden="true" style={{ color: 'var(--lime)' }} /> EVERY CLAIM CARRIES A RECEIPT
+          </div>
+          <h1 className="display rise d2" style={{ margin: 'var(--sp-3) 0 0' }}>
+            Certainty is
+            <br />
+            a database
+            <br />
+            property.
+          </h1>
+          <p className="lede rise d3" style={{ marginTop: 'var(--sp-5)', maxWidth: '58ch' }}>
+            VoltHub is the charge-point-operator platform where reservations can never double-book, invoices bill
+            exactly once, and every meter tick lands in both the money path and the analytics pipeline. Simulated
+            chargers, real constraints, published proofs.
+          </p>
+          <div
+            className="rise d4"
+            style={{ display: 'flex', gap: 'var(--sp-2)', marginTop: 'var(--sp-5)', flexWrap: 'wrap' }}
+          >
+            <Link href="/discover" className="btn pri">
+              Find a charger <ArrowRight size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
+            </Link>
+            <Link href="/dashboard" className="btn">
+              Operator view
+            </Link>
+          </div>
+          <p className="micro rise d4" style={{ marginTop: 'var(--sp-3)', color: 'var(--tx3)' }}>
+            Power users: press <kbd className="cmdk-kbd">ctrl k</kbd> anywhere for the command palette.
+          </p>
         </div>
-        <h1 className="display rise d2" style={{ margin: 'var(--sp-3) 0 0' }}>
-          Certainty is
-          <br />
-          a database
-          <br />
-          property.
-        </h1>
-        <p className="lede rise d3" style={{ marginTop: 'var(--sp-5)', maxWidth: '58ch' }}>
-          VoltHub is the charge-point-operator platform where reservations can never double-book, invoices bill exactly
-          once, and every meter tick lands in both the money path and the analytics pipeline. Simulated chargers, real
-          constraints, published proofs.
-        </p>
-        <div
-          className="rise d4"
-          style={{ display: 'flex', gap: 'var(--sp-2)', marginTop: 'var(--sp-5)', flexWrap: 'wrap' }}
-        >
-          <Link href="/discover" className="btn pri">
-            Find a charger <ArrowRight size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />
-          </Link>
-          <Link href="/dashboard" className="btn">
-            Operator view
-          </Link>
-        </div>
-        <p className="micro rise d4" style={{ marginTop: 'var(--sp-3)', color: 'var(--tx3)' }}>
-          Power users: press <kbd className="cmdk-kbd">ctrl k</kbd> anywhere for the command palette.
-        </p>
+        <Receipt />
       </section>
 
       {/* 02 — live system state (client island) */}

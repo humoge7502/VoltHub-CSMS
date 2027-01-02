@@ -2,7 +2,6 @@ import './globals.css';
 import Link from 'next/link';
 import { IBM_Plex_Sans, Bricolage_Grotesque, IBM_Plex_Mono } from 'next/font/google';
 import { Nav } from './nav';
-import { SessionLinks } from './session-links';
 import { PwaRegister } from '../components/pwa-register';
 import { CommandPalette } from './cmdk';
 
@@ -79,7 +78,6 @@ export default function RootLayout({ children }) {
               VOLT<b>HUB</b>
             </Link>
             <Nav />
-            <SessionLinks className="end" />
           </div>
         </header>
         <main id="main">{children}</main>

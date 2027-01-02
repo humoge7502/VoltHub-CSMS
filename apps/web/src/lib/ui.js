@@ -530,9 +530,11 @@ export function ChartTable({ summary = 'Data table', head, rows, note }) {
   );
 }
 
-export function Line({ pts, h = 160, stroke = '#C6F24E', id = 'lg', unit = 'kW', live = false }) {
+export function Line({ pts, h = 160, w = 960, stroke = '#C6F24E', id = 'lg', unit = 'kW', live = false }) {
   if (!pts?.length) return <div className="skel" style={{ height: h }} />;
-  const W = 960,
+  // `w` lets a narrow card (the dashboard's 400px rail) draw a 340-unit viewBox instead of
+  // shrinking a 960-unit one — the 9-unit axis labels were being scaled to ~3px there.
+  const W = w,
     H = h,
     PL = 38,
     PR = 14,
