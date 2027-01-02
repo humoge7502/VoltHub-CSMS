@@ -100,7 +100,7 @@ export default function Invoices() {
                       Total
                     </th>
                     <th scope="col">Status</th>
-                    <th scope="col">Actions</th>{' '}
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
